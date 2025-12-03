@@ -1,0 +1,2267 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep Learning Scholar's Quest</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React, ReactDOM, and Babel Standalone CDNs -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      /* Custom scrollbar for better aesthetics */
+      ::-webkit-scrollbar {
+        width: 10px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #2D3748; /* dark gray */
+        border-radius: 10px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #667EEA; /* indigo */
+        border-radius: 10px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #5A67D8; /* darker indigo */
+      }
+
+      /* Basic fade-in animation for new screens */
+      .animate-fade-in {
+        animation: fadeIn 0.5s ease-out;
+      }
+
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      /* Level up animation */
+      .animate-level-up {
+        animation: levelUp 0.8s ease-out forwards;
+      }
+
+      @keyframes levelUp {
+        0% { opacity: 0; transform: translateY(20px) scale(0.8); }
+        50% { opacity: 1; transform: translateY(0) scale(1.1); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
+      }
+    </style>
+</head>
+<body class="bg-gray-900 flex items-center justify-center min-h-screen text-white font-sans overflow-y-scroll">
+    <div id="root"></div>
+
+    <script type="text/babel" data-presets="env,react,typescript">
+      const { useState, useEffect, useCallback, useRef, useMemo } = React;
+
+      // Type definitions (conceptual, as Babel strips interfaces)
+      // interface Question {
+      //   question: string;
+      //   options: string[];
+      //   correctAnswerIndex: number;
+      //   explanation: string;
+      //   image?: string; // Image for the question content
+      //   topic: string;
+      //   scenario: string; // The narrative context for the question
+      //   character: 'boss' | 'junior'; // Who is presenting the question
+      //   correctOutcome: {
+      //     text: string;
+      //     image: string; // Image for correct feedback
+      //   };
+      //   incorrectOutcome: {
+      //     text: string;
+      //     image: string; // Image for incorrect feedback
+      //   };
+      // }
+      // interface QuizTopic {
+      //   id: string;
+      //   name: string;
+      //   subTopics: string[];
+      //   numQuestionsPerSubTopic: number;
+      // }
+      // interface FeedbackData {
+      //   isCorrect: boolean;
+      //   outcomeText: string;
+      //   outcomeImage: string;
+      //   explanation: string;
+      // }
+
+      // Constants
+      const XP_PER_CORRECT_ANSWER = 50;
+
+      const LEVEL_THRESHOLDS = [
+        { level: 1, xp: 0 },
+        { level: 2, xp: 100 },
+        { level: 3, xp: 300 },
+        { level: 4, xp: 700 },
+        { level: 5, xp: 1500 },
+        { level: 6, xp: 3000 },
+        { level: 7, xp: 6000 },
+      ];
+
+      const USER_TITLES = {
+        1: 'Deep Learning Dunce',
+        2: 'Deep Learning Apprentice',
+        3: 'Deep Learning Veteran',
+        4: 'Deep Learning Knight',
+        5: 'Deep Learning Master',
+        6: 'Master of AI',
+        7: 'Scary Cyborg Overlord!',
+      };
+
+      const ENGINEER_KPIs = [
+        { id: 'kpi1', name: 'Successfully onboard junior engineer to core Deep Learning concepts.', unlockedAtLevel: 2 },
+        { id: 'kpi2', name: 'Demonstrate proficiency in selecting appropriate model architectures.', unlockedAtLevel: 3 },
+        { id: 'kpi3', name: 'Effectively optimize model hyperparameters and evaluate performance.', unlockedAtLevel: 4 },
+        { id: 'kpi4', name: 'Lead discussions on advanced generative models (GANs, VAEs).', unlockedAtLevel: 5 },
+        { id: 'kpi5', name: 'Champion ethical AI development and data governance.', unlockedAtLevel: 6 },
+        { id: 'kpi6', name: 'Master architect of autonomous AI systems.', unlockedAtLevel: 7 },
+      ];
+
+
+      const ALL_QUIZ_TOPICS = [
+        {
+          id: 'intro-architectures',
+          name: 'Intro to Architectures',
+          subTopics: [
+            'Deep Learning models overview',
+            'When to use specific architectures',
+            'When not to use specific architectures',
+            'Python libraries for Deep Learning',
+            'Managing library dependencies',
+          ],
+          numQuestionsPerSubTopic: 3, // Increased for longer quizzes
+        },
+        {
+          id: 'advanced-architectures',
+          name: 'Advanced Architectures',
+          subTopics: [
+            'Convolutional Neural Networks (CNNs)',
+            'Recurrent Neural Networks (RNNs)',
+            'Autoencoders (AE)',
+            'Variational Autoencoders (VAEs)',
+            'Generative Adversarial Networks (GANs)',
+            'Transfer Learning',
+          ],
+          numQuestionsPerSubTopic: 3, // Increased for longer quizzes
+        },
+        {
+          id: 'training-evaluation',
+          name: 'Training & Evaluation',
+          subTopics: [
+            'Hyperparameter tuning strategies',
+            'Data visualization for Deep Learning',
+            'Evaluation metrics',
+            'Loss functions and optimizers',
+          ],
+          numQuestionsPerSubTopic: 3, // Increased for longer quizzes
+        },
+        {
+          id: 'learning-paradigms',
+          name: 'Learning Paradigms',
+          subTopics: [
+            'Supervised Learning',
+            'Unsupervised Learning',
+            'Semi-supervised Learning',
+            'Self-supervised Learning',
+            'Reinforcement Learning',
+          ],
+          numQuestionsPerSubTopic: 3, // Increased for longer quizzes
+        },
+        {
+          id: 'applications-research',
+          name: 'Applications & Research',
+          subTopics: [
+            'Applications of Deep Learning',
+            'Notes on research papers',
+            'Ethical considerations',
+          ],
+          numQuestionsPerSubTopic: 3, // Increased for longer quizzes
+        },
+      ];
+
+      // Story-related image and character URLs (placeholders)
+      const STORY_ASSETS = {
+        boss: 'https://picsum.photos/id/1011/100/100', // A stern-looking boss
+        junior: 'https://picsum.photos/id/1025/100/100', // A confused-looking junior engineer
+        // Specific boss moods for end screen
+        boss_happy: 'https://picsum.photos/id/64/100/100', // Smiling boss
+        boss_neutral: 'https://picsum.photos/id/1011/100/100', // Default stern boss
+        boss_angry: 'https://picsum.photos/id/1084/100/100', // Angry boss
+        // General outcome images - used as fallbacks if specific ones fail
+        success_general: 'https://picsum.photos/id/1015/600/300', // A cheerful office scene, project success
+        failure_general: 'https://picsum.photos/id/1036/600/300?blur=4', // A comical office disaster, e.g., a server on fire
+        office_background: 'https://source.unsplash.com/random/1600x900/?office,modern,ai,developer', // Professional office background for intro
+      };
+
+      // Quiz Data with story elements and specific DL images
+      const ALL_STATIC_QUESTIONS = {
+        'intro-architectures': [
+          // Deep Learning models overview
+          {
+            question: "The boss needs a quick overview. Which of the following is NOT a core component of a basic Artificial Neural Network (ANN)?",
+            options: ["Input Layer", "Hidden Layer", "Output Layer", "Quantum Entangler"],
+            correctAnswerIndex: 3,
+            explanation: "A basic ANN consists of input, hidden, and output layers to process information. A 'Quantum Entangler' is a concept from quantum mechanics and has no role in classical ANNs. Good catch on the buzzword!",
+            image: "https://source.unsplash.com/random/400x200/?neural-network,diagram,ann-architecture",
+            topic: "Deep Learning models overview",
+            scenario: "Your CEO wants a lightning-fast summary of what makes a neural network tick.",
+            character: 'boss',
+            correctOutcome: {
+              text: "You clearly explained the core components! The CEO nods approvingly. 'Excellent, exactly what I needed. Keep up the good work!' Your quick thinking just boosted your reputation.",
+              image: 'https://picsum.photos/id/1005/600/300', // Image: CEO shaking hand, successful presentation
+            },
+            incorrectOutcome: {
+              text: "Uh oh, you mixed up an ANN with quantum physics. The CEO raises an eyebrow. 'Interesting... but not quite what I was looking for. Perhaps review the basics?' Your credibility just took a hit, and the meeting is awkward.",
+              image: 'https://source.unsplash.com/random/600x300/?confused,ceo,quantum,equation,whiteboard', // Image: Confused CEO, presentation slides with quantum physics instead of ANNs
+            },
+          },
+          {
+            question: "Alex asks about perceptrons. What does a single perceptron, the simplest form of a neural network, primarily calculate?",
+            options: ["The Fourier Transform of the input.", "A weighted sum of its inputs, followed by an activation function.", "The determinant of the input matrix.", "The prime factors of its input."],
+            correctAnswerIndex: 1,
+            explanation: "A perceptron computes a weighted sum of its inputs, adds a bias, and then passes the result through an activation function (like a step function) to produce an output, typically for binary classification.",
+            image: "https://source.unsplash.com/random/400x200/?perceptron,diagram,neural-network-basics",
+            topic: "Deep Learning models overview",
+            scenario: "Alex is studying ancient AI history. 'What exactly does a single perceptron *do*?'",
+            character: 'junior',
+            correctOutcome: {
+              text: "You perfectly explained the perceptron's function. 'Oh, so it's a tiny decision-maker!' Alex exclaims. 'That makes so much sense now!' He's now confidently tracing neural network history.",
+              image: 'https://picsum.photos/id/1020/600/300', // Alex happily coding
+            },
+            incorrectOutcome: {
+              text: "You jokingly suggested it calculates prime factors. Alex took you seriously and spent hours trying to implement it. He now thinks AI is about number theory, and the project timeline is subtly misaligned.",
+              image: 'https://source.unsplash.com/random/600x300/?confused,developer,math,equations,office', // Alex looking confused at math equations
+            },
+          },
+          {
+            question: "The CTO wants to understand activation functions. What is the main purpose of an activation function in a neural network?",
+            options: ["To slow down the training process.", "To introduce non-linearity into the model.", "To normalize the input data.", "To save memory during inference."],
+            correctAnswerIndex: 1,
+            explanation: "Without non-linear activation functions, a neural network would simply be a stack of linear transformations, only able to model linear relationships. Non-linearity allows deep networks to learn complex patterns.",
+            image: "https://source.unsplash.com/random/400x200/?activation-function,relu,sigmoid,neural-network",
+            topic: "Deep Learning models overview",
+            scenario: "The CTO is reviewing a model's complexity. 'Why do we need these 'activation functions'? Don't they just add more math?'",
+            character: 'boss',
+            correctOutcome: {
+              text: "You clearly explained non-linearity. 'Ah, so it's like adding flavor to linear soup!' the CTO muses. 'Brilliant!' Your analogy made a complex concept digestible, earning you significant kudos.",
+              image: 'https://picsum.photos/id/1079/600/300', // CTO giving a thumbs up
+            },
+            incorrectOutcome: {
+              text: "You stammered about 'memory saving'. The CTO looks unimpressed. 'We have terabytes of RAM. That can't be it.' Your answer made the CTO question the entire design choice.",
+              image: 'https://source.unsplash.com/random/600x300/?frustrated,ceo,computer-memory,ram,server-room', // CTO looking frustrated at a server rack
+            },
+          },
+
+          // When to use specific architectures
+          {
+            question: "Your junior engineer, Alex, is choosing an architecture. He proposes using a Feedforward Neural Network (FNN) for a task. When would this be a suitable choice?",
+            options: [
+              "Processing real-time stock prices.",
+              "Generating new celebrity faces.",
+              "Classifying static images (e.g., identifying objects in photos).",
+              "Translating spoken language to text."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Feedforward Neural Networks excel at tasks with static, structured data where inputs are independent. Image classification, with fixed-size images, is a perfect use case as there are no temporal dependencies.",
+            image: "https://source.unsplash.com/random/400x200/?image-classification,machine-learning,vision-ai",
+            topic: "When to use specific architectures",
+            scenario: "Alex is about to pick a model for a new image recognition project. He asks: 'Should I use an FNN here?'",
+            character: 'junior',
+            correctOutcome: {
+              text: "You guided Alex to the correct FNN application! 'Ah, that makes sense!' he exclaims. 'Thanks for saving me from a massive headache!' He's now confidently coding, and the project is on track.",
+              image: 'https://picsum.photos/id/1020/600/300', // Image: Alex happily coding at his desk
+            },
+            incorrectOutcome: {
+              text: "You told Alex to use an FNN for time-series data. Later, you see him frantically debugging, 'My predictions are completely random!' The project timeline just doubled, and Alex looks utterly defeated.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,stock-market,chaos,code-bug', // Image: Alex pulling hair out, screen showing chaotic stock price graph
+            },
+          },
+          {
+            question: "The CTO wants to implement a system for real-time speech recognition. Which architecture would you recommend as a primary choice for processing sequential audio data?",
+            options: ["Multilayer Perceptron (MLP)", "Convolutional Neural Network (CNN)", "Recurrent Neural Network (RNN) or its variants (LSTMs/GRUs)", "Autoencoder"],
+            correctAnswerIndex: 2,
+            explanation: "RNNs, LSTMs, and GRUs are specifically designed to handle sequential data like audio and text, remembering past information to inform current predictions, making them ideal for speech recognition.",
+            image: "https://source.unsplash.com/random/400x200/?speech-recognition,rnn-architecture,audio-processing",
+            topic: "When to use specific architectures",
+            scenario: "The CTO is envisioning our next product: a voice assistant. 'What's the best model to understand continuous speech?'",
+            character: 'boss',
+            correctOutcome: {
+              text: "You confidently recommended RNNs/LSTMs. 'Excellent!' The CTO beams. 'Your foresight is invaluable for our new voice assistant!' Your expertise just launched a new product idea.",
+              image: 'https://picsum.photos/id/1028/600/300', // Boss giving a confident presentation
+            },
+            incorrectOutcome: {
+              text: "You suggested a simple MLP. The CTO looks at you skeptically. 'But speech isn't just a list of independent words. How would that work?' You've demonstrated a lack of understanding for sequential data challenges.",
+              image: 'https://source.unsplash.com/random/600x300/?skeptical,ceo,audio-waveform,mlp-diagram,whiteboard', // Boss looking puzzled at a whiteboard diagram
+            },
+          },
+          {
+            question: "Alex is tasked with segmenting tumors in medical images. Which deep learning architecture is best suited for pixel-level classification and segmentation tasks?",
+            options: ["Generative Adversarial Network (GAN)", "Variational Autoencoder (VAE)", "U-Net (a type of FCN/CNN)", "Simple Feedforward Network"],
+            correctAnswerIndex: 2,
+            explanation: "U-Net, a specialized type of Convolutional Neural Network, is highly effective for image segmentation due to its symmetric expanding path that recovers spatial information lost during downsampling, allowing precise pixel-level predictions.",
+            image: "https://source.unsplash.com/random/400x200/?u-net,medical-imaging,image-segmentation",
+            topic: "When to use specific architectures",
+            scenario: "Alex has a critical medical imaging project. 'I need to precisely outline tumors. What's the go-to architecture for this?'",
+            character: 'junior',
+            correctOutcome: {
+              text: "You pointed Alex to U-Net! 'A U-Net! That's perfect!' he exclaims. 'This will save lives!' Alex is thrilled, and the medical project proceeds with cutting-edge accuracy.",
+              image: 'https://source.unsplash.com/random/600x300/?doctor,computer,xray,successful,medical-innovation', // Doctor and Alex looking at successful medical scans
+            },
+            incorrectOutcome: {
+              text: "You advised him to use a GAN. Weeks later, Alex's model is generating highly artistic but medically useless 'tumor' outlines. 'It looks cool, but it's not real!' he despairs. The critical medical project is delayed.",
+              image: 'https://source.unsplash.com/random/600x300/?ai-art,medical-scan,abstract,frustrated,developer', // Abstract, artsy tumor outlines on a medical scan, Alex is sad
+            },
+          },
+
+          // When not to use specific architectures
+          {
+            question: "Alex is considering a Deep Neural Network for a minor data cleaning task. Which scenario would generally NOT benefit from a deep neural network?",
+            options: [
+              "Recognizing complex patterns in large image datasets.",
+              "Achieving human-level performance on highly unstructured data.",
+              "Tasks with very limited data and simple, linear relationships.",
+              "Performing complex sequence-to-sequence translations."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Deep neural networks are powerful but data-hungry and prone to overfitting on small datasets. For simple, linear relationships or very limited data, simpler models (e.g., logistic regression, decision trees) are often more efficient and perform better.",
+            image: "https://source.unsplash.com/random/400x200/?sparse-data,linear-model,simpler-ml",
+            topic: "When not to use specific architectures",
+            character: 'junior',
+            scenario: "Alex is excited about Deep Learning and wants to use a DNN for *everything*. He's suggesting it for a dataset of 50 records.",
+            correctOutcome: {
+              text: "You wisely advised Alex against over-engineering! 'You're right, a simpler model will save us so much time and compute!' he realizes. Crisis averted, and Alex learned a valuable lesson about choosing the right tool.",
+              image: 'https://picsum.photos/id/1018/600/300', // Image: Alex looking relieved, simple model diagram on screen
+            },
+            incorrectOutcome: {
+              text: "You encouraged Alex. Weeks later, he's showing you a DNN with 100 layers overfitting massively to 50 data points. 'It just memorizes everything!' he cries. The CEO is not pleased with the 'optimization' and is asking questions.",
+              image: 'https://source.unsplash.com/random/600x300/?overfitting,graph,developer,frustrated,ceo-angry', // Image: Overfitted graph, CEO looking angry
+            },
+          },
+          {
+            question: "The CTO is considering using a Recurrent Neural Network (RNN) for a task. In which situation would a vanilla RNN (without LSTMs/GRUs) typically be a poor choice?",
+            options: [
+              "Predicting the next word in a sentence.",
+              "Recognizing sentiment in very short phrases.",
+              "Translating short sentences.",
+              "Modeling very long dependencies in extended documents."
+            ],
+            correctAnswerIndex: 3,
+            explanation: "Vanilla RNNs suffer from vanishing/exploding gradients over long sequences, making them ineffective at capturing long-term dependencies. LSTMs and GRUs were specifically developed to address this limitation.",
+            image: "https://source.unsplash.com/random/400x200/?rnn-vanishing-gradient,long-sequences,text-analysis",
+            topic: "When not to use specific architectures",
+            character: 'boss',
+            scenario: "The CTO wants to process entire legal documents with an RNN. 'It handles sequences, right? So, long legal texts are fine?'",
+            correctOutcome: {
+              text: "You diplomatically explained the vanishing gradient problem in vanilla RNNs for long texts. 'Ah, a critical detail!' the CTO concedes. 'Thanks for the warning; we almost wasted weeks!' You saved the project from an architectural pitfall.",
+              image: 'https://picsum.photos/id/1029/600/300', // Boss looking thoughtful, appreciating good advice
+            },
+            incorrectOutcome: {
+              text: "You agreed it was a good idea. Months later, the legal document analysis project is delivering gibberish. 'My 'AI' thinks all contracts are about bananas!' The CTO is furious, and the legal team is suing the AI.",
+              image: 'https://source.unsplash.com/random/600x300/?legal,document,gibberish,developer-stressed,office-disaster', // Legal documents with nonsensical AI output, very funny failure
+            },
+          },
+          {
+            question: "Alex wants to use a Generative Adversarial Network (GAN) for a simple data augmentation task (e.g., rotating images slightly). Why is this generally NOT an optimal use case for a GAN?",
+            options: [
+              "GANs are too slow for simple transformations.",
+              "GANs can only generate entirely new data, not modify existing data.",
+              "Simple transformations can be achieved deterministically without complex adversarial training.",
+              "GANs require labeled data, which is often missing for augmentation."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "GANs are powerful for learning complex, implicit data distributions to generate *novel* and realistic samples. For simple, deterministic data augmentations like rotation or translation, a direct programmatic transformation is far more efficient and controllable than the computationally intensive adversarial training of a GAN.",
+            image: "https://source.unsplash.com/random/400x200/?data-augmentation,gan-limitations,simple-transformation",
+            topic: "When not to use specific architectures",
+            character: 'junior',
+            scenario: "Alex heard GANs are cool and wants to use one to 'augment' his dataset by just slightly rotating images. 'It's cutting-edge, right?'",
+            correctOutcome: {
+              text: "You gently steered Alex away from GANs for simple augmentation. 'You're right, a simple function is much faster!' he realizes. He avoided a massive over-engineering pitfall, saving weeks of compute time.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,smiling,coding,simple-algorithm,office-efficiency', // Alex smiling, efficient code on screen
+            },
+            incorrectOutcome: {
+              text: "You shrugged and let him try. Months later, Alex is still training his GAN to rotate images. 'It keeps generating images of aliens instead of rotated cats!' he yells. The project is stuck in an endless loop of bizarre image generation.",
+              image: 'https://source.unsplash.com/random/600x300/?alien,cat,rotated-image,ai-fail,developer-stressed', // GAN generating alien cats, Alex looks utterly defeated
+            },
+          },
+
+          // Python libraries for Deep Learning
+          {
+            question: "The CTO just asked for the main Deep Learning library used by Google. Which Python library is primarily developed by Google and is known for its high-level API Keras?",
+            options: ["PyTorch", "TensorFlow", "Scikit-learn", "MXNet"],
+            correctAnswerIndex: 1,
+            explanation: "TensorFlow is an open-source machine learning framework developed by Google. Keras, a high-level neural networks API, can run on top of TensorFlow, simplifying model building.",
+            image: "https://source.unsplash.com/random/400x200/?tensorflow-logo,keras-logo,deep-learning-libraries",
+            topic: "Python libraries for Deep Learning",
+            character: 'boss',
+            scenario: "The CTO just messaged you: 'Quick, which is Google's main DL library, especially with Keras?'",
+            correctOutcome: {
+              text: "You swiftly provided the correct answer. The CTO replies: 'Perfect, thanks for the quick info!' Your ability to recall key information on the spot keeps you invaluable.",
+              image: 'https://picsum.photos/id/1079/600/300', // Image: CTO giving a thumbs up
+            },
+            incorrectOutcome: {
+              text: "You confidently replied 'PyTorch!' The CTO responds: '...Are you sure about that?' A follow-up email quickly corrects your error, but the seed of doubt has been planted.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,puzzled,email-correction,office-mistake,developer-embarrassed', // Image: CTO with a puzzled look, email correction on screen
+            },
+          },
+          {
+            question: "Alex is starting a new research project and needs a library known for its flexibility, dynamic computation graphs, and strong community in academic research. Which library should he consider?",
+            options: ["Apache Spark MLlib", "TensorFlow", "Scikit-learn", "PyTorch"],
+            correctAnswerIndex: 3,
+            explanation: "PyTorch is highly popular in the research community for its Python-centric approach, imperative programming style, and dynamic computation graphs, offering great flexibility for experimentation.",
+            image: "https://source.unsplash.com/random/400x200/?pytorch-logo,deep-learning-research,python-code",
+            topic: "Python libraries for Deep Learning",
+            scenario: "Alex is diving into complex research and wants a flexible, research-friendly framework. 'TensorFlow feels a bit rigid for what I need to try. Any alternatives?'",
+            character: 'junior',
+            correctOutcome: {
+              text: "You suggested PyTorch, and Alex's face lit up! 'Yes! Dynamic graphs are exactly what I need for my weird experiments!' He's now exploring new frontiers, energized by your guidance.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,research,pytorch-code,innovation', // Alex happily coding PyTorch
+            },
+            incorrectOutcome: {
+              text: "You insisted he stick with Scikit-learn, even for deep learning research. Alex is now trying to build a GAN with logistic regression. 'It's not... generating much,' he mutters, utterly confused.",
+              image: 'https://source.unsplash.com/random/600x300/?frustrated,developer,scikit-learn,deep-learning-mismatch,office-struggle', // Alex trying to fit deep learning with Scikit-learn, looking confused
+            },
+          },
+          {
+            question: "The CTO wants a quick, high-level deep learning API that can run on top of multiple backends (TensorFlow, Theano, CNTK). Which library best fits this description?",
+            options: ["PyTorch Lightning", "Keras", "Fastai", "Jax"],
+            correctAnswerIndex: 1,
+            explanation: "Keras is a high-level neural networks API, written in Python and capable of running on top of TensorFlow, CNTK, or Theano. It was designed for fast experimentation.",
+            image: "https://source.unsplash.com/random/400x200/?keras-api,high-level-deep-learning,multi-backend",
+            topic: "Python libraries for Deep Learning",
+            scenario: "The CTO is pushing for rapid prototyping. 'We need to build models FAST. What's the easiest API for quick DL experimentation, agnostic to the backend?'",
+            character: 'boss',
+            correctOutcome: {
+              text: "You immediately suggested Keras. 'Bingo!' the CTO exclaims. 'That's our prototyping weapon!' Your knowledge speeds up the entire development cycle.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,fast-coding,developer-productive,office-success', // CTO approving, developer quickly coding
+            },
+            incorrectOutcome: {
+              text: "You proposed writing everything in raw TensorFlow operations. The CTO's eyes glaze over. 'That sounds like... slow experimentation.' He's now wondering if you truly understand 'fast prototyping.'",
+              image: 'https://source.unsplash.com/random/600x300/?cto,bored,complex-code,slow-development,office-frustration', // CTO looking bored at complex code
+            },
+          },
+
+          // Managing library dependencies
+          {
+            question: "Alex is setting up a new project. What is the primary purpose of a Python virtual environment (e.g., created with `venv` or `conda`) in Deep Learning projects?",
+            options: [
+              "To speed up model training.",
+              "To deploy models to cloud platforms.",
+              "To isolate project-specific dependencies.",
+              "To automatically select the best GPU."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Virtual environments create isolated Python environments, allowing different projects to use different versions of libraries (e.g., TensorFlow 2.x for one project and PyTorch 1.x for another) without conflicts.",
+            image: "https://source.unsplash.com/random/400x200/?virtual-environment,python-dependencies,code-isolation",
+            topic: "Managing library dependencies",
+            character: 'junior',
+            scenario: "Alex is about to install TensorFlow globally, saying 'It's easier!' You need to intervene.",
+            correctOutcome: {
+              text: "You explained virtual environments perfectly. 'You saved my system from dependency hell!' Alex exclaims. He's now a true believer in isolated environments, and your team's sanity is preserved.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,clean-code,virtual-environment-setup,office-efficiency', // Alex with a clean virtual env setup on screen
+            },
+            incorrectOutcome: {
+              text: "You let Alex install everything globally. A week later, his machine is a tangled mess of conflicting library versions. 'My PyTorch project broke my TensorFlow project!' he wails. Time to reformat, and a critical deadline is missed.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,stressed,error-messages,dependency-hell,office-disaster', // Computer screen showing multiple error messages, Alex looks distressed
+            },
+          },
+          {
+            question: "The CTO asks: 'Why do we use `requirements.txt` files in our Python projects?'",
+            options: [
+              "To store sensitive API keys.",
+              "To define unit tests for the project.",
+              "To list all necessary Python package dependencies with their versions.",
+              "To generate documentation automatically."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "`requirements.txt` is a standard convention in Python projects for explicitly listing all external Python packages required by the project, often with pinned versions, ensuring reproducibility across environments.",
+            image: "https://source.unsplash.com/random/400x200/?requirements-txt,python-project,dependencies-list",
+            topic: "Managing library dependencies",
+            character: 'boss',
+            scenario: "The CTO is reviewing a deployment pipeline. 'This `requirements.txt` file... what's its core purpose?'",
+            correctOutcome: {
+              text: "You clearly explained its role in dependency management. 'Ah, reproducibility!' the CTO nods. 'Crucial for our deployment!' Your answer ensures smooth rollouts.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,deployment,server-room,success', // CTO approving a successful deployment
+            },
+            incorrectOutcome: {
+              text: "You joked it was for 'storing sensitive data'. The CTO looks horrified. 'You're putting API keys in plain text?!' He's now initiating a company-wide security audit, and you're at the top of the 'explain yourself' list.",
+              image: 'https://source.unsplash.com/random/600x300/?security-breach,cto-angry,data-leak,office-panic,developer-scared', // CTO angry, security alert on screen
+            },
+          },
+          {
+            question: "Alex wants to install a specific version of TensorFlow (e.g., 2.10.0). What is the correct `pip` command to achieve this within a virtual environment?",
+            options: ["`pip install tensorflow>=2.10.0`", "`pip install tensorflow==2.10.0`", "`pip install tensorflow-latest`", "`pip install tensorflow --version 2.10.0`"],
+            correctAnswerIndex: 1,
+            explanation: "Using `==` (double equals) in `pip install` explicitly specifies an exact version requirement for a package, ensuring consistency.",
+            image: "https://source.unsplash.com/random/400x200/?pip-install,tensorflow-version,command-line",
+            topic: "Managing library dependencies",
+            character: 'junior',
+            scenario: "Alex is hitting a version conflict and needs to install TensorFlow 2.10.0 precisely. 'How do I force pip to get *that exact version*?'",
+            correctOutcome: {
+              text: "You showed Alex the `==` operator. 'Lifesaver!' he exclaims. 'No more mysterious version conflicts!' Alex's project is back on track, and your guidance saved hours of debugging.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,coding-success,terminal,python-pip,office-solution', // Alex successfully installing package
+            },
+            incorrectOutcome: {
+              text: "You confused it with `>=`. Alex installs the latest version, which breaks his existing code. 'My model just exploded because of a new update!' he cries. You've taught him the wrong lesson, leading to more dependency chaos.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,broken-code,dependency-error,office-chaos', // Alex looking distressed at broken code
+            },
+          },
+        ],
+        'advanced-architectures': [
+          // Convolutional Neural Networks (CNNs)
+          {
+            question: "The boss needs a quick rundown on CNNs. What is the primary function of a convolutional layer in a CNN?",
+            options: [
+              "To reduce the dimensionality of the input.",
+              "To learn spatial hierarchies of features from input data.",
+              "To introduce non-linearity to the model.",
+              "To connect all neurons from the previous layer to all neurons in the current layer."
+            ],
+            correctAnswerIndex: 1,
+            explanation: "Convolutional layers apply filters to input data, such as images, to detect various features like edges, textures, and patterns, thereby learning spatial hierarchies.",
+            image: "https://source.unsplash.com/random/400x200/?convolutional-layer,cnn-diagram,feature-extraction",
+            topic: "Convolutional Neural Networks (CNNs)",
+            character: 'boss',
+            scenario: "The boss is prepping for a client meeting. 'Remind me again about the core idea behind a CNN's first few layers?'",
+            correctOutcome: {
+              text: "Your explanation was crystal clear! 'Perfect, exactly what I needed to explain image recognition to the client!' The boss is impressed by your deep understanding.",
+              image: 'https://picsum.photos/id/1028/600/300', // Image: Boss giving a confident presentation
+            },
+            incorrectOutcome: {
+              text: "You confused it with dimensionality reduction. The boss frowns. 'So, it just makes the image smaller? That doesn't sound right.' He has to scramble for an explanation in his meeting, and looks flustered.",
+              image: 'https://source.unsplash.com/random/600x300/?boss,flustered,presentation,confused,client', // Image: Boss looking panicked during a presentation
+            },
+          },
+          {
+            question: "Alex is designing a CNN. After a convolutional layer, what is the main purpose of a pooling layer (e.g., max pooling)?",
+            options: [
+              "To increase the resolution of the feature maps.",
+              "To reduce spatial dimensions and create a translation-invariant representation.",
+              "To add more color channels to the image.",
+              "To apply complex non-linear transformations."
+            ],
+            correctAnswerIndex: 1,
+            explanation: "Pooling layers reduce the spatial size of the representation, which helps decrease computational cost, reduce overfitting, and make the detected features more robust to small shifts (translation invariant).",
+            image: "https://source.unsplash.com/random/400x200/?pooling-layer,max-pooling,cnn-feature-map",
+            topic: "Convolutional Neural Networks (CNNs)",
+            character: 'junior',
+            scenario: "Alex has just added a `Conv2D` layer. 'What should come next to make the model more robust to tiny shifts in the image?'",
+            correctOutcome: {
+              text: "You guided Alex to the pooling layer's purpose. 'Aha! So it's like abstracting away details!' Alex's CNN is now more robust, and he's excited by the concept of translation invariance.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,cnn-code,pooling-layer-diagram,office-learning', // Alex happily coding CNN with pooling
+            },
+            incorrectOutcome: {
+              text: "You told him it was to 'increase resolution'. Alex added an upsampling layer instead. His model is now extremely slow and failing to learn anything useful. 'It's just pixelated chaos!' he cries.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,pixelated,cnn-error,office-disaster', // Alex looking distressed at pixelated output
+            },
+          },
+          {
+            question: "The CTO is concerned about models memorizing training data. Which technique is commonly used in CNNs to prevent overfitting by randomly setting a fraction of neuron outputs to zero during training?",
+            options: ["Batch Normalization", "ReLU Activation", "Dropout", "Max Pooling"],
+            correctAnswerIndex: 2,
+            explanation: "Dropout is a regularization technique where, during training, randomly selected neurons are ignored, effectively preventing them from co-adapting too much and encouraging the network to learn more robust features.",
+            image: "https://source.unsplash.com/random/400x200/?dropout-neural-network,regularization,overfitting-prevention",
+            topic: "Convolutional Neural Networks (CNNs)",
+            character: 'boss',
+            scenario: "The CTO heard about 'dropout' and wants to know its role in CNNs. 'Is it just deleting neurons?'",
+            correctOutcome: {
+              text: "You explained dropout perfectly as a regularization technique. 'So it forces the model to learn multiple independent representations!' The CTO is impressed by your insight into robust model design.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,robust-model,diagram,office-success', // CTO approving a robust model diagram
+            },
+            incorrectOutcome: {
+              text: "You agreed it was 'just deleting neurons'. The CTO worries. 'Isn't that dangerous for our models?' You've accidentally instilled fear about a crucial technique, and he now demands all 'neuron-deleting' features be removed.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,scared,delete-button,neural-network-danger,office-panic', // CTO scared of a delete button on a neural network diagram
+            },
+          },
+
+          // Recurrent Neural Networks (RNNs) - LSTMs, GRUs
+          {
+            question: "Alex is struggling with a long text sequence. Which type of RNN unit is specifically designed to address the vanishing/exploding gradient problem over long sequences?",
+            options: ["Simple RNN", "Feedforward Neural Network", "Long Short-Term Memory (LSTM)", "Perceptron"],
+            correctAnswerIndex: 2,
+            explanation: "LSTMs introduce 'gates' (forget, input, output) that regulate the flow of information, allowing them to remember or forget information selectively over long sequences, mitigating gradient issues.",
+            image: "https://source.unsplash.com/random/400x200/?lstm-cell,rnn-architecture,sequential-data",
+            topic: "Recurrent Neural Networks (RNNs)",
+            character: 'junior',
+            scenario: "Alex's sentiment analysis model for customer reviews (long texts!) is failing. 'I think my RNN just forgets everything after the first few words!' he laments.",
+            correctOutcome: {
+              text: "You pointed Alex to LSTMs, and his eyes lit up! 'That's it! The memory! Thank you, I knew you'd know!' His model is now achieving impressive results, and he credits you.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,triumphant,screen,good-model-performance,office-hero', // Alex looking triumphant, screen showing good model performance
+            },
+            incorrectOutcome: {
+              text: "You suggested he just stack more simple RNN layers. A week later, Alex's model is still forgetting everything, and now he has 100 layers of vanishing gradients. 'It's worse now!' he cries, covered in coffee stains. The project is a disaster.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,zombie,coffee,nan-loss,rnn-failure,office-chaos', // Alex looking like a zombie, screen showing "NaN" loss
+            },
+          },
+          {
+            question: "The boss asks about GRUs. How do Gated Recurrent Units (GRUs) typically compare to LSTMs in terms of complexity and performance?",
+            options: [
+              "GRUs are more complex and generally outperform LSTMs significantly.",
+              "GRUs are simpler than LSTMs and often perform comparably on many tasks.",
+              "GRUs cannot handle long sequences, unlike LSTMs.",
+              "GRUs are only used for image processing."
+            ],
+            correctAnswerIndex: 1,
+            explanation: "GRUs are a simplified version of LSTMs, merging the forget and input gates into an update gate and combining the cell state and hidden state. They often achieve comparable performance with fewer parameters and faster computation.",
+            image: "https://source.unsplash.com/random/400x200/?gru-lstm-comparison,rnn-architecture-simplified",
+            topic: "Recurrent Neural Networks (RNNs)",
+            character: 'boss',
+            scenario: "The CTO wants to optimize our sequential models. 'I heard about GRUs. Are they just simpler LSTMs, or something completely different?'",
+            correctOutcome: {
+              text: "You clarified that GRUs are simpler yet perform comparably. 'Excellent! Efficiency is key!' The CTO is thrilled with the potential for faster, leaner models.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,lean-code,efficient-algorithm,office-optimisation', // CTO approving efficient models
+            },
+            incorrectOutcome: {
+              text: "You claimed GRUs can't handle long sequences. The CTO looks at you with concern. 'Then why are we even talking about them for text generation?' You've accidentally misrepresented a core DL concept, causing confusion.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,gru-diagram,wrong-explanation,office-misunderstanding', // CTO confused by wrong GRU explanation
+            },
+          },
+          {
+            question: "Alex is confused about the 'memory' aspect of RNNs. What is the fundamental mechanism that allows RNNs to process sequential data by maintaining state information over time?",
+            options: ["The use of convolutional filters.", "Their ability to generate new data points.", "A recurrent connection that feeds the output/hidden state of a step back as input to the next step.", "Their reliance on fixed-size input vectors."],
+            correctAnswerIndex: 2,
+            explanation: "The 'recurrent' connection in RNNs is what enables them to have a 'memory'. The hidden state (or cell state in LSTMs/GRUs) from the previous time step is passed to the current time step, allowing information to persist across the sequence.",
+            image: "https://source.unsplash.com/random/400x200/?rnn-memory,recurrent-connection,sequential-processing",
+            topic: "Recurrent Neural Networks (RNNs)",
+            character: 'junior',
+            scenario: "Alex is trying to visualize how RNNs 'remember' things. 'Is there like, a tiny hard drive inside each neuron?'",
+            character: 'junior',
+            correctOutcome: {
+              text: "You expertly explained the recurrent connection. 'Aha! So it's not a hard drive, it's a loop!' Alex now understands the core of sequential modeling. You've demystified RNN memory for him!",
+              image: 'https://source.unsplash.com/random/600x300/?developer,insight,rnn-diagram,aha-moment,office-learning', // Alex having an "Aha!" moment
+            },
+            incorrectOutcome: {
+              text: "You went along with the 'tiny hard drive' joke. Alex spent the afternoon researching how to install SSDs into his virtual neurons. 'My GPU is complaining about 'disk full' in the model!' he exclaims, utterly confused.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,gpu-error,hard-drive,neural-network-mess', // Alex trying to install SSDs in his GPU, looking confused
+            },
+          },
+
+          // Autoencoders (AE)
+          {
+            question: "The boss asks: 'What's the main goal of a standard Autoencoder?'",
+            options: [
+              "To classify input data into predefined categories.",
+              "To generate new, realistic data samples.",
+              "To learn an efficient, compressed representation (encoding) of the input data.",
+              "To perform reinforcement learning tasks."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Autoencoders are unsupervised neural networks that aim to learn a compressed representation of their input data by trying to reconstruct the input from that compressed representation.",
+            image: "https://source.unsplash.com/random/400x200/?autoencoder-diagram,dimensionality-reduction,data-compression",
+            topic: "Autoencoders (AE)",
+            character: 'boss',
+            scenario: "The boss is considering using an AE for data compression. 'What exactly does an Autoencoder *do*?'",
+            correctOutcome: {
+              text: "Your explanation about learning compressed representations was spot-on. 'Excellent! That's exactly what we need for our log data!' The boss appreciates your precision.",
+              image: 'https://picsum.photos/id/1040/600/300', // Image: Boss smiling, data compression graph
+            },
+            incorrectOutcome: {
+              text: "You mistakenly said it generates new data. The boss looks confused. 'So, it's like a data faker? That doesn't sound right for compression.' You just introduced more confusion than clarity.",
+              image: 'https://source.unsplash.com/random/600x300/?boss,confused,data-generation,compression-fail,office-misunderstanding', // Image: Boss looking frustrated, generated "fake" data on screen
+            },
+          },
+          {
+            question: "Alex is building an Autoencoder for noise reduction. What are the two main parts of an Autoencoder architecture?",
+            options: ["Input and Output", "Generator and Discriminator", "Encoder and Decoder", "Predictor and Corrector"],
+            correctAnswerIndex: 2,
+            explanation: "An Autoencoder consists of an Encoder, which compresses the input into a latent-space representation, and a Decoder, which reconstructs the input from that latent representation.",
+            image: "https://source.unsplash.com/random/400x200/?encoder-decoder,autoencoder-architecture,neural-network-parts",
+            topic: "Autoencoders (AE)",
+            character: 'junior',
+            scenario: "Alex is sketching out his Autoencoder design. 'What are the two big blocks in an Autoencoder, and what do they do?'",
+            correctOutcome: {
+              text: "You clearly defined the Encoder-Decoder structure. 'Got it!' Alex beams. 'Now I can build it!' He's confidently designing his noise reduction system, all thanks to your fundamental guidance.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,designing-architecture,autoencoder-diagram,office-teamwork', // Alex confidently sketching
+            },
+            incorrectOutcome: {
+              text: "You confused it with GAN components. Alex spent hours trying to implement a 'discriminator' in his Autoencoder. 'It keeps yelling at my data, but not making it cleaner!' he shouts. Chaos reigns in his cubicle.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,gan-autoencoder-mixup,office-chaos,screaming', // Alex shouting at his computer
+            },
+          },
+          {
+            question: "The CTO wants to use Autoencoders for anomaly detection. What characteristic of Autoencoders makes them suitable for identifying anomalies in data?",
+            options: [
+              "Their ability to generate highly realistic synthetic data.",
+              "Their strong performance in supervised classification tasks.",
+              "They learn to reconstruct 'normal' data well, leading to high reconstruction error for anomalies.",
+              "They require extensive labeled anomaly data for training."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Autoencoders are trained on predominantly 'normal' data. When presented with an anomaly, they struggle to reconstruct it accurately, resulting in a high reconstruction error, which can be used as an anomaly score.",
+            image: "https://source.unsplash.com/random/400x200/?anomaly-detection,autoencoder-reconstruction-error,data-outlier",
+            topic: "Autoencoders (AE)",
+            character: 'boss',
+            scenario: "The CTO is exploring anomaly detection for server logs. 'How can an Autoencoder help us spot weird stuff without knowing what 'weird' looks like?'",
+            correctOutcome: {
+              text: "You explained the reconstruction error principle. 'Brilliant!' the CTO exclaims. 'So, normal looks good, weird looks bad!' Your explanation provided a clear path to implementing anomaly detection.",
+              image: 'https://picsum.photos/id/1047/600/300', // Boss confidently explaining GANs (general success)
+            },
+            incorrectOutcome: {
+              text: "You mentioned 'generating synthetic data'. The CTO looks confused. 'So it generates more normal data? How does that find anomalies?' You've accidentally suggested a method that makes more normal data, hiding the anomalies!",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,anomaly-detection-fail,data-hide,office-mistake', // CTO puzzled, anomalies hidden in normal data
+            },
+          },
+
+          // Variational Autoencoders (VAEs)
+          {
+            question: "Alex is having trouble with VAEs. Unlike a standard Autoencoder, what key property does a Variational Autoencoder (VAE) aim to achieve in its latent space?",
+            options: [
+              "A highly sparse representation.",
+              "A perfectly disentangled representation.",
+              "A continuous and probabilistic latent space.",
+              "A fixed-size, discrete latent space."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "VAEs learn a probabilistic mapping from the input to a latent distribution (mean and variance) rather than a single point, enabling smooth interpolation and generation from the latent space.",
+            image: "https://source.unsplash.com/random/400x200/?vae-latent-space,probability-distribution,generative-model",
+            topic: "Variational Autoencoders (VAEs)",
+            character: 'junior',
+            scenario: "Alex is trying to generate new images with a VAE but his latent space is full of 'holes'. 'Why can't I just interpolate smoothly between my samples?'",
+            correctOutcome: {
+              text: "You explained the probabilistic nature of VAEs' latent space. 'Aha! So it's about making it *continuous* for generation!' Alex's VAE now generates stunning, smoothly transitioning images. You're a VAE wizard!",
+              image: 'https://picsum.photos/id/1043/600/300', // Image: Alex pointing at smooth VAE interpolations on screen
+            },
+            incorrectOutcome: {
+              text: "You gave him some vague advice about sparsity. Alex's generated images are still jumpy and nonsensical. 'It's worse!' he screams. The CEO, passing by, shakes his head at the glitchy output.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,vae-glitch,ceo-disapproving,office-fail', // Glitchy VAE output, Alex despondent
+            },
+          },
+          {
+            question: "The boss asks about the 'variational' aspect of VAEs. What key concept from variational inference is incorporated into VAEs to achieve their unique latent space properties?",
+            options: [
+              "Maximum Likelihood Estimation.",
+              "Principal Component Analysis.",
+              "Kullback-Leibler (KL) divergence to regularize the latent space.",
+              "Support Vector Machines."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "VAEs use the reparameterization trick and optimize an objective that includes a reconstruction loss and a KL divergence term. The KL divergence regularizes the latent space, forcing it to resemble a standard normal distribution and thus become continuous and well-behaved for sampling.",
+            image: "https://source.unsplash.com/random/400x200/?kl-divergence,vae-math,latent-space-regularization",
+            topic: "Variational Autoencoders (VAEs)",
+            character: 'boss',
+            scenario: "The CTO is curious about the 'Variational' part of VAEs. 'What makes it 'variational'? Is it just fancy marketing?'",
+            correctOutcome: {
+              text: "You clearly explained KL divergence's role in regularizing the latent space. 'Intriguing!' the CTO remarks. 'So it's how we get that smooth, predictable generation!' Your expertise shines through.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,vae-diagram,math-explained,office-insight', // CTO approving a VAE diagram
+            },
+            incorrectOutcome: {
+              text: "You mumbled something about 'PCA'. The CTO looks disappointed. 'PCA is linear, VAEs are generative. That doesn't add up.' You've made the CTO doubt the foundational theory of our generative models.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,disappointed,pca-graph,vae-misunderstanding,office-confusion', // CTO disappointed at a PCA graph
+            },
+          },
+          {
+            question: "Alex wants to understand the 'reparameterization trick' in VAEs. What problem does it solve during training?",
+            options: [
+              "It makes the decoder more powerful.",
+              "It makes the sampling operation differentiable, allowing gradients to flow through the latent space.",
+              "It forces the latent space to be perfectly disentangled.",
+              "It speeds up the data loading process."
+            ],
+            correctAnswerIndex: 1,
+            explanation: "The reparameterization trick allows gradients to flow back through the random sampling process in the latent space. Instead of directly sampling `z` from `N(μ, σ)`, we sample `ε ~ N(0, 1)` and then compute `z = μ + σ * ε`, making `z` a deterministic function of `μ`, `σ`, and `ε`.",
+            image: "https://source.unsplash.com/random/400x200/?reparameterization-trick,vae-training,gradient-flow",
+            topic: "Variational Autoencoders (VAEs)",
+            character: 'junior',
+            scenario: "Alex is hitting a wall with VAE implementation. 'My gradients are dying when I try to sample from the latent space! What's this 'reparameterization trick' thing?'",
+            correctOutcome: {
+              text: "You explained the reparameterization trick perfectly. 'Genius! So that's how we backpropagate through randomness!' Alex is now implementing VAEs with newfound clarity. You're his personal VAE guru!",
+              image: 'https://source.unsplash.com/random/600x300/?developer,aha-moment,vae-code,gradient-descent,office-success', // Alex having an "Aha!" moment with VAE code
+            },
+            incorrectOutcome: {
+              text: "You said it helps with 'data loading'. Alex spent days optimizing his data pipeline, only for his VAE to still fail to train. 'This trick is useless!' he cries, tearing his hair out over non-differentiable sampling.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,vae-error,data-pipeline-fail,office-despair', // Alex pulling hair out over VAE training failure
+            },
+          },
+
+          // Generative Adversarial Networks (GANs)
+          {
+            question: "The boss needs to understand GANs for an upcoming presentation. What are the two main competing networks in a Generative Adversarial Network (GAN)?",
+            options: [
+              "Encoder and Decoder",
+              "Perceptron and Sigmoid",
+              "Generator and Discriminator",
+              "Input and Output"
+            ],
+            correctAnswerIndex: 2,
+            explanation: "A GAN consists of a Generator network, which creates fake data, and a Discriminator network, which tries to distinguish between real and fake data, engaging in a minimax game.",
+            image: "https://source.unsplash.com/random/400x200/?gan-architecture,adversarial-networks,generator-discriminator",
+            topic: "Generative Adversarial Networks (GANs)",
+            character: 'boss',
+            scenario: "The boss wants to use GANs for a new marketing campaign creating synthetic models. 'What are the two core players in a GAN?'",
+            correctOutcome: {
+              text: "You clearly articulated the Generator-Discriminator dynamic. 'Got it! It's like a digital art forger and a detective!' The boss is now confident to explain GANs to potential clients. Top marks!",
+              image: 'https://picsum.photos/id/1047/600/300', // Image: Boss confidently explaining GANs to clients
+            },
+            incorrectOutcome: {
+              text: "You struggled to explain, making it sound like an Autoencoder. The boss looks puzzled. 'So it just encodes and decodes? How does that make new faces?' He walks away, confused, and you feel a distinct lack of confidence in the air.",
+              image: 'https://source.unsplash.com/random/600x300/?boss,confused,gan-autoencoder,misunderstanding,office-embarrassment', // Image: Boss looking utterly confused at a whiteboard
+            },
+          },
+          {
+            question: "Alex is training a GAN, but his discriminator is consistently getting 100% accuracy. What problem does this usually indicate?",
+            options: [
+              "The Generator is perfect.",
+              "The Discriminator is too weak.",
+              "The Generator is too weak, and the Discriminator easily distinguishes real from fake.",
+              "The GAN has fully converged."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "If the Discriminator achieves 100% accuracy, it means the Generator's fake samples are easily distinguishable from real ones, implying a weak generator. This often leads to vanishing gradients for the Generator, halting its learning.",
+            image: "https://source.unsplash.com/random/400x200/?gan-training-failure,discriminator-accuracy,generator-weak",
+            topic: "Generative Adversarial Networks (GANs)",
+            character: 'junior',
+            scenario: "Alex's GAN training is stuck. 'My discriminator is perfect, 100% accuracy! But my generated images still look like noise!'",
+            correctOutcome: {
+              text: "You quickly identified a weak Generator. 'Oh! So 100% accuracy is bad here!' Alex now understands the delicate balance of GAN training and how to fix his struggling Generator.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,success,gan-code,training-graph,office-solution', // Alex with successful GAN training graph
+            },
+            incorrectOutcome: {
+              text: "You congratulated him on a 'perfect discriminator'. Alex spent another week trying to make his 'perfect' discriminator even better, while the Generator never learned. His GAN now only generates static, and the project is dead.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,gan-static,dead-project,office-despair', // Alex staring at a screen of static from a failed GAN
+            },
+          },
+          {
+            question: "The CTO wants to understand mode collapse in GANs. What happens during mode collapse?",
+            options: [
+              "The Generator produces diverse and high-quality samples.",
+              "The Discriminator loses its ability to distinguish real from fake samples.",
+              "The Generator produces a very limited variety of samples, often only one or a few modes of the real data distribution.",
+              "The GAN trains too quickly and overfits to the training data."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Mode collapse occurs when the Generator learns to produce only a small subset of the diverse samples present in the real data distribution, often because it finds a few samples that consistently fool the Discriminator.",
+            image: "https://source.unsplash.com/random/400x200/?gan-mode-collapse,limited-diversity,generative-failure",
+            topic: "Generative Adversarial Networks (GANs)",
+            character: 'boss',
+            scenario: "The CTO is concerned about a GAN producing only one type of synthetic image. 'Our new 'face generator' only makes blonde teenagers! What's going on?'",
+            correctOutcome: {
+              text: "You explained mode collapse and its causes. 'Aha! So it's stuck in a loop!' The CTO now understands the challenge and can strategize to promote diversity in generated content. You're a GAN whisperer!",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,diverse-faces,gan-solution,office-success', // CTO approving diverse generated faces
+            },
+            incorrectOutcome: {
+              text: "You suggested the Generator was 'too creative'. The CTO looks confused. 'Too creative, but it only makes *one* thing?' He's now convinced the AI has a personal bias against other hair colors.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,angry,ai-bias,blonde-teenager,gan-fail,office-panic', // CTO angry about biased AI output
+            },
+          },
+
+          // Transfer Learning
+          {
+            question: "Alex asks about transfer learning. Which of the following best describes 'Transfer Learning'?",
+            options: [
+              "Training a model from scratch on a new, large dataset.",
+              "Copying weights from a fully trained model to initialize another model for a different but related task.",
+              "Using a much smaller model for faster inference.",
+              "Transferring data from one domain to another before training."
+            ],
+            correctAnswerIndex: 1,
+            explanation: "Transfer learning involves leveraging a model pre-trained on a large dataset (e.g., ImageNet) and fine-tuning it for a specific, often smaller, target dataset. This often leads to better performance with less data.",
+            image: "https://source.unsplash.com/random/400x200/?transfer-learning,model-fine-tuning,pre-trained-model",
+            topic: "Transfer Learning",
+            character: 'junior',
+            scenario: "Alex is starting a new project with a very small dataset. He heard about 'transfer learning' but isn't sure what it means. 'Is it just moving data?'",
+            correctOutcome: {
+              text: "You perfectly explained transfer learning, including how it saves resources and improves performance on small datasets. 'That's genius!' Alex marvels. 'My small dataset project just got a huge boost!'",
+              image: 'https://source.unsplash.com/random/600x300/?developer,success,transfer-learning-graph,small-data-solution,office-innovation', // Alex with a successful transfer learning graph
+            },
+            incorrectOutcome: {
+              text: "You told him it's about data transfer. Alex spent days converting his image data into text. 'My model says everything is a potato!' he shouts. The project is a mess, and the deadline looms.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,potato,image-to-text-fail,office-chaos', // Computer screen showing a dataset of only potatoes
+            },
+          },
+          {
+            question: "The CTO wants to implement transfer learning. When using a pre-trained CNN (e.g., ResNet, VGG) for a new image classification task, what is a common strategy if the new dataset is small and similar to the original training data?",
+            options: [
+              "Train the entire pre-trained model from scratch on the new dataset.",
+              "Replace the output layer and freeze all other layers, only training the new output layer.",
+              "Randomly initialize all layers and train them with a very high learning rate.",
+              "Use the pre-trained model purely for feature extraction and then train a simple classifier (e.g., SVM) on those features."
+            ],
+            correctAnswerIndex: 1,
+            explanation: "For small, similar datasets, it's common to freeze the convolutional base (which has learned general features) and only train a new, smaller classification head (output layer). This leverages the pre-trained features and prevents overfitting.",
+            image: "https://source.unsplash.com/random/400x200/?transfer-learning-cnn,fine-tuning,frozen-layers",
+            topic: "Transfer Learning",
+            character: 'boss',
+            scenario: "The CTO wants to quickly adapt a powerful image model for a new, small internal dataset. 'How do we leverage existing models without overfitting?'",
+            correctOutcome: {
+              text: "You recommended freezing layers and retraining the head. 'Smart! That protects the core knowledge!' The CTO is impressed by your strategic approach to model adaptation.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,fine-tuning-diagram,strategic-ai,office-success', // CTO approving a fine-tuning strategy
+            },
+            incorrectOutcome: {
+              text: "You suggested training the whole model from scratch. The CTO looks confused. 'But then what was the point of using a pre-trained model if we're starting over?' You've accidentally suggested a computationally expensive and suboptimal approach.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,disappointed,train-from-scratch,wasted-effort,office-frustration', // CTO frustrated at wasted effort
+            },
+          },
+          {
+            question: "Alex asks about situations where transfer learning might NOT be effective. When would transfer learning typically yield limited benefits?",
+            options: [
+              "When the target task is very different from the source task.",
+              "When the target dataset is extremely large and diverse.",
+              "When the source model is trained on a very small dataset.",
+              "When computational resources are abundant."
+            ],
+            correctAnswerIndex: 0,
+            explanation: "Transfer learning is most effective when the source and target domains/tasks are similar. If they are vastly different (e.g., model trained on images of animals used for financial data), the features learned by the source model may not be relevant to the target task.",
+            image: "https://source.unsplash.com/random/400x200/?transfer-learning-limitations,domain-mismatch,task-difference",
+            topic: "Transfer Learning",
+            character: 'junior',
+            scenario: "Alex is trying to use an ImageNet model for audio classification. 'It's not working at all! Why?'",
+            correctOutcome: {
+              text: "You explained domain mismatch perfectly. 'Ah! So an image model won't understand sounds!' Alex's frustration turns to understanding, and he now knows when to use transfer learning judiciously.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,insight,domain-knowledge,ai-strategy,office-learning', // Alex understanding domain mismatch
+            },
+            incorrectOutcome: {
+              text: "You told him 'computational resources are abundant'. Alex spent days scaling up his audio classification model with a massive GPU, only to get garbage results. 'More power didn't help!' he yells. You've taught him to throw compute at the wrong problem.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,gpu-server,audio-waveform-fail,office-chaos', // Alex frustrated at GPU server, audio waveform showing garbage
+            },
+          },
+        ],
+        'training-evaluation': [
+          // Hyperparameter tuning strategies
+          {
+            question: "The boss needs you to explain hyperparameter tuning. Which hyperparameter typically controls the step size at which a model updates its weights during training?",
+            options: ["Batch Size", "Number of Epochs", "Learning Rate", "Dropout Rate"],
+            correctAnswerIndex: 2,
+            explanation: "The learning rate is a crucial hyperparameter that determines how much the model's weights are adjusted with respect to the loss gradient during optimization.",
+            image: "https://source.unsplash.com/random/400x200/?learning-rate,hyperparameter-tuning,gradient-descent",
+            topic: "Hyperparameter tuning strategies",
+            character: 'boss',
+            scenario: "The boss is questioning why a model isn't converging fast enough. 'What's that one setting that controls how big the jumps are when the model learns?'",
+            correctOutcome: {
+              text: "You nailed the explanation of the learning rate. 'Aha! So that's why it was taking forever!' The boss is enlightened, and your expertise is once again highlighted.",
+              image: 'https://picsum.photos/id/1051/600/300', // Image: Boss nodding in understanding, graph showing optimal convergence
+            },
+            incorrectOutcome: {
+              text: "You guessed 'Batch Size'. The boss looks confused. 'Doesn't that just affect how many samples it sees at once?' You've just complicated things and made the boss doubt your understanding of fundamental concepts.",
+              image: 'https://source.unsplash.com/random/600x300/?boss,confused,batch-size,hyperparameter-tuning-fail,office-frustration', // Image: Boss looking frustrated, batch size explanation on whiteboard
+            },
+          },
+          {
+            question: "Alex is tuning hyperparameters. Which tuning strategy systematically samples a range of hyperparameter values, often in a logarithmic scale, without considering past results?",
+            options: ["Grid Search", "Random Search", "Bayesian Optimization", "Gradient Descent"],
+            correctAnswerIndex: 1,
+            explanation: "Random Search samples hyperparameter values from a defined distribution for a fixed number of iterations. It's often more efficient than Grid Search, especially for high-dimensional hyperparameter spaces, as it's more likely to find good values.",
+            image: "https://source.unsplash.com/random/400x200/?random-search,hyperparameter-optimization,machine-learning-tuning",
+            topic: "Hyperparameter tuning strategies",
+            character: 'junior',
+            scenario: "Alex is overwhelmed by all the hyperparameters. 'How do I even start searching for the best combination without trying *every single one*?'",
+            correctOutcome: {
+              text: "You suggested Random Search. 'Brilliant! I don't have to check every single possibility!' Alex is now efficiently exploring the hyperparameter space, and his models are improving rapidly.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,hyperparameter-tuning-graph,random-search-success,office-efficiency', // Alex happy with tuning results
+            },
+            incorrectOutcome: {
+              text: "You told him to do a full Grid Search. Alex's computer has been running for three days, trying every combination, and still isn't finished. 'My GPU is melting!' he screams. You've sent him on a futile, computationally expensive quest.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,stressed,gpu-overheat,grid-search-fail,office-chaos', // Alex stressed, GPU overheating
+            },
+          },
+          {
+            question: "The CTO wants to find optimal hyperparameters efficiently. Which hyperparameter tuning strategy uses a probabilistic model (e.g., Gaussian Process) to predict the performance of different hyperparameter combinations, guiding the search more intelligently?",
+            options: ["Manual Tuning", "Grid Search", "Random Search", "Bayesian Optimization"],
+            correctAnswerIndex: 3,
+            explanation: "Bayesian Optimization builds a probabilistic model of the objective function (e.g., validation accuracy vs. hyperparameters) and uses this model to intelligently select the next best set of hyperparameters to evaluate, minimizing expensive real model training runs.",
+            image: "https://source.unsplash.com/random/400x200/?bayesian-optimization,hyperparameter-efficiency,machine-learning-ai",
+            topic: "Hyperparameter tuning strategies",
+            character: 'boss',
+            scenario: "The CTO wants to optimize model performance with minimal compute time. 'Is there a *smarter* way to find the best hyperparameters than just guessing or random checks?'",
+            correctOutcome: {
+              text: "You introduced Bayesian Optimization. 'Intriguing! So it learns as it goes!' The CTO is impressed by the intelligent, resource-saving approach. You've just unlocked a new level of optimization!",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,bayesian-optimization-graph,intelligent-ai,office-innovation', // CTO approving Bayesian optimization
+            },
+            incorrectOutcome: {
+              text: "You said 'Manual Tuning'. The CTO raises an eyebrow. 'So we just... cross our fingers and try different numbers? That sounds like the opposite of 'smarter'.' He's now questioning your entire optimization philosophy.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,skeptical,manual-tuning,frustrated-developer,office-inefficiency', // CTO skeptical of manual tuning
+            },
+          },
+
+          // Data visualization for Deep Learning
+          {
+            question: "Alex shows you his training plots. When visualizing the training process, what would a large gap between training accuracy and validation accuracy typically indicate?",
+            options: [
+              "Underfitting",
+              "Overfitting",
+              "Optimal model performance",
+              "A well-tuned learning rate"
+            ],
+            correctAnswerIndex: 1,
+            explanation: "A large gap suggests overfitting, where the model has learned the training data too well, including its noise, and struggles to generalize to unseen validation data.",
+            image: "https://source.unsplash.com/random/400x200/?overfitting-graph,model-generalization,training-validation-loss",
+            topic: "Data visualization for Deep Learning",
+            character: 'junior',
+            scenario: "Alex looks worried, pointing at his latest training plot. 'My training accuracy is 99%, but validation is only 60%! What's going on?!'",
+            correctOutcome: {
+              text: "You immediately diagnosed overfitting. 'Oh, so it's memorizing! How do we fix it?' Alex is relieved you understood his problem and is eager to learn regularization techniques. Crisis averted!",
+              image: 'https://source.unsplash.com/random/600x300/?developer,grateful,overfitting-solution,code-fix,office-relief', // Alex looking grateful, solutions for overfitting on screen
+            },
+            incorrectOutcome: {
+              text: "You confidently declared it's 'Underfitting'. Alex tries adding more layers, making the problem worse. His model is now a convoluted mess that still won't generalize. The project is in shambles.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,despairing,complex-model-fail,non-generalizable,office-disaster', // Alex despairing over complex, non-generalizable model
+            },
+          },
+          {
+            question: "The CTO is reviewing model interpretability. What type of visualization technique helps understand which parts of an input image a CNN focused on when making a prediction?",
+            options: ["Histograms", "Scatter Plots", "Confusion Matrices", "Heatmaps (e.g., Grad-CAM)"],
+            correctAnswerIndex: 3,
+            explanation: "Heatmaps, such as those generated by Grad-CAM (Gradient-weighted Class Activation Mapping), visually highlight the regions in an input image that were most important for the CNN's classification decision, aiding interpretability.",
+            image: "https://source.unsplash.com/random/400x200/?grad-cam,heatmap,cnn-interpretability,explainable-ai",
+            topic: "Data visualization for Deep Learning",
+            character: 'boss',
+            scenario: "The CTO needs to explain *why* our image recognition model made a certain decision. 'How can we visualize its 'thought process'?'",
+            correctOutcome: {
+              text: "You suggested heatmaps like Grad-CAM. 'Excellent! Visual explanations build trust!' The CTO is thrilled with the transparent AI insights you've provided.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,heatmap,explainable-ai,office-trust', // CTO approving an XAI visualization
+            },
+            incorrectOutcome: {
+              text: "You proposed 'Histograms'. The CTO looks blank. 'How does a bar chart tell me *what* the model looked at in an image?' You've accidentally shown a gap in your knowledge of model interpretability.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,histogram,image-fail,office-frustration', // CTO confused by a histogram
+            },
+          },
+          {
+            question: "Alex wants to explore the embeddings generated by our NLP models. What visualization technique is commonly used to reduce the dimensionality of high-dimensional embeddings (e.g., word embeddings) for 2D or 3D plotting?",
+            options: ["Principal Component Analysis (PCA) or t-SNE", "Bar Charts", "Pie Charts", "Confusion Matrices"],
+            correctAnswerIndex: 0,
+            explanation: "PCA and t-SNE are powerful dimensionality reduction techniques that allow you to project high-dimensional data, like word or sentence embeddings, into a lower-dimensional space (2D or 3D) for visual inspection, revealing semantic relationships.",
+            image: "https://source.unsplash.com/random/400x200/?tsne,pca,word-embeddings,dimensionality-reduction-visualization",
+            topic: "Data visualization for Deep Learning",
+            character: 'junior',
+            scenario: "Alex has just generated 768-dimensional word embeddings. 'How am I supposed to *see* what these clusters mean?'",
+            correctOutcome: {
+              text: "You recommended PCA or t-SNE. 'Brilliant! Now I can actually see the semantic relationships!' Alex is delighted, and his NLP research gains new visual clarity.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,tsne-plot,word-embedding-visualization,office-insight', // Alex happy with t-SNE plot
+            },
+            incorrectOutcome: {
+              text: "You suggested 'Pie Charts'. Alex spent an hour trying to represent 768 dimensions as pie slices. 'It just looks like a colorful mess!' he shouts. You've led him down a visually uninformative path.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,pie-chart-fail,high-dimension,office-chaos', // Alex frustrated at a pie chart mess
+            },
+          },
+
+          // Evaluation metrics
+          {
+            question: "The boss is analyzing a model for fraud detection (very rare fraud cases). Which evaluation metric is most appropriate for a highly imbalanced classification dataset where the positive class is very rare?",
+            options: ["Accuracy", "F1-Score", "Mean Squared Error (MSE)", "R-squared"],
+            correctAnswerIndex: 1,
+            explanation: "Accuracy can be misleading on imbalanced datasets. The F1-Score, which is the harmonic mean of precision and recall, provides a better measure of a model's performance on the minority class.",
+            image: "https://source.unsplash.com/random/400x200/?f1-score,imbalanced-data,fraud-detection-metrics",
+            topic: "Evaluation metrics",
+            character: 'boss',
+            scenario: "The boss is reviewing a fraud detection model (very few fraud cases) and asks: 'Accuracy is 99.9%, but is that enough? What's the *real* metric we should look at?'",
+            correctOutcome: {
+              text: "You highlighted the importance of the F1-Score. 'You're absolutely right! Accuracy is deceptive here.' The boss is impressed by your critical thinking and attention to detail.",
+              image: 'https://picsum.photos/id/1055/600/300', // Image: Boss looking thoughtful and impressed
+            },
+            incorrectOutcome: {
+              text: "You insisted that 99.9% accuracy is perfectly fine. The boss, after some research, discovers the model is missing 90% of the actual fraud. 'We just approved millions in fraudulent transactions!' he screams. Your job security is now in question.",
+              image: 'https://source.unsplash.com/random/600x300/?ceo-angry,fraud-detected,newspaper,financial-crisis,office-panic', // Newspaper headline: "Massive Fraud Undetected!"
+            },
+          },
+          {
+            question: "Alex is evaluating a binary classifier. When is 'Precision' a more critical metric than 'Recall'?",
+            options: [
+              "When minimizing False Negatives is paramount (e.g., detecting a disease).",
+              "When minimizing False Positives is paramount (e.g., spam detection where legitimate emails must not be flagged).",
+              "When the dataset is perfectly balanced.",
+              "When predicting continuous values."
+            ],
+            correctAnswerIndex: 1,
+            explanation: "Precision measures the proportion of correctly identified positive predictions (True Positives) out of all positive predictions made by the model. High precision means fewer false positives, which is crucial when false positives are costly (e.g., wrongly flagging a legitimate email as spam).",
+            image: "https://source.unsplash.com/random/400x200/?precision-recall,spam-detection,false-positives",
+            topic: "Evaluation metrics",
+            character: 'junior',
+            scenario: "Alex's spam filter is flagging critical emails as spam. 'My model has high accuracy, but people are missing important messages! What metric should I optimize?'",
+            correctOutcome: {
+              text: "You guided Alex to prioritize Precision. 'Aha! So I need to minimize false alarms!' Alex re-tunes his spam filter, and critical emails now flow freely. You saved the company from a communication nightmare!",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,spam-filter,email-success,office-solution', // Alex with successful spam filter
+            },
+            incorrectOutcome: {
+              text: "You told him to focus on 'Recall'. Alex makes his spam filter even more aggressive, flagging *more* legitimate emails. 'Now *no one* gets their emails!' he shouts. The office email system collapses into utter chaos.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,email-system,chaos,office-disaster', // Alex frustrated, email system failing
+            },
+          },
+          {
+            question: "The CTO wants to assess the quality of images generated by a GAN. Which pair of metrics are commonly used to evaluate the perceptual quality and diversity of generated images?",
+            options: [
+              "Accuracy and F1-Score",
+              "Mean Squared Error (MSE) and R-squared",
+              "Inception Score (IS) and Fréchet Inception Distance (FID)",
+              "Precision and Recall"
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Inception Score (IS) measures the quality and diversity of generated images, while Fréchet Inception Distance (FID) measures the similarity between generated and real images, accounting for both realism and diversity. Both are widely used for GAN evaluation.",
+            image: "https://source.unsplash.com/random/400x200/?inception-score,fid-score,gan-evaluation,image-quality",
+            topic: "Evaluation metrics",
+            character: 'boss',
+            scenario: "The CTO needs to scientifically prove our new GAN is generating amazing images. 'How do we measure if our AI art is actually 'good' and 'varied'?'",
+            correctOutcome: {
+              text: "You rattled off IS and FID scores. 'Excellent!' the CTO exclaims. 'Now we have hard data to back up our artistic AI!' Your knowledge empowers data-driven creative decisions.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,gan-art,evaluation-metrics,office-innovation', // CTO approving GAN art with metrics
+            },
+            incorrectOutcome: {
+              text: "You suggested 'Accuracy and F1-Score'. The CTO looks baffled. 'How do you have 'accuracy' for an image that doesn't have a label?' You've demonstrated a fundamental misunderstanding of generative model evaluation.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,accuracy-metric,gan-fail,office-frustration', // CTO confused by wrong metrics
+            },
+          },
+
+          // Loss functions and optimizers
+          {
+            question: "Alex is confused about 'optimizers'. What is the role of an 'optimizer' in training a Deep Learning model?",
+            options: [
+              "To preprocess the input data.",
+              "To define the model's architecture.",
+              "To minimize the loss function by adjusting model weights.",
+              "To visualize the training progress."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Optimizers (e.g., Adam, SGD, RMSprop) are algorithms used to change the attributes of your neural network, such as weights and learning rate, to reduce the losses.",
+            image: "https://source.unsplash.com/random/400x200/?optimizer-gradient-descent,loss-function,model-training",
+            topic: "Loss functions and optimizers",
+            character: 'junior',
+            scenario: "Alex is trying to grasp how models actually 'learn'. He asks, 'What exactly does an 'optimizer' do? Does it just make things faster?'",
+            correctOutcome: {
+              text: "You clearly explained optimizers' role in minimizing loss. 'Oh, so it steers the model towards the best solution!' Alex's understanding of model training just leveled up, thanks to you.",
+              image: 'https://picsum.photos/id/1057/600/300', // Image: Alex having an "Aha!" moment
+            },
+            incorrectOutcome: {
+              text: "You told him it mostly preprocesses data. Alex spent hours writing a complex data pipeline, only to realize his model still wasn't learning efficiently. 'This optimizer thing is useless!' he complains, completely missing its true purpose.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,data-pipeline,optimizer-fail,office-despair', // Alex looking defeated at a poorly performing model
+            },
+          },
+          {
+            question: "The boss asks about the common loss function for binary classification. Which loss function is typically used for binary classification tasks, especially with a sigmoid activation in the output layer?",
+            options: ["Mean Squared Error (MSE)", "Cross-Entropy Loss", "Huber Loss", "Kullback-Leibler (KL) Divergence"],
+            correctAnswerIndex: 1,
+            explanation: "Binary Cross-Entropy Loss (or Log Loss) is the standard loss function for binary classification problems. It measures the performance of a classification model whose output is a probability value between 0 and 1.",
+            image: "https://source.unsplash.com/random/400x200/?binary-cross-entropy,loss-function,sigmoid-activation",
+            topic: "Loss functions and optimizers",
+            character: 'boss',
+            scenario: "The CTO is reviewing our binary classification model for customer churn. 'What's the 'error' function that makes this model learn?'",
+            correctOutcome: {
+              text: "You precisely named Cross-Entropy Loss. 'Perfect! That's what I thought!' The CTO is satisfied with your foundational knowledge, ensuring robust model selection.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,customer-churn,binary-classification,office-success', // CTO approving customer churn model
+            },
+            incorrectOutcome: {
+              text: "You suggested Mean Squared Error. The CTO raises an eyebrow. 'But that's for regression, not probabilities!' You've proposed an incorrect loss function, potentially leading to suboptimal model training.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,mse-loss,cross-entropy-confusion,office-mistake', // CTO confused by wrong loss function
+            },
+          },
+          {
+            question: "Alex is having trouble with exploding gradients. Which optimization algorithm dynamically adjusts the learning rate for each parameter, often including momentum and adaptive learning rates, making it robust against exploding gradients?",
+            options: ["Stochastic Gradient Descent (SGD)", "Adam (Adaptive Moment Estimation)", "Adagrad", "RMSprop"],
+            correctAnswerIndex: 1,
+            explanation: "Adam is an adaptive learning rate optimization algorithm that combines the best properties of Adagrad and RMSprop to provide an optimization algorithm that can handle sparse gradients on noisy problems and is robust to exploding gradients.",
+            image: "https://source.unsplash.com/random/400x200/?adam-optimizer,exploding-gradients,adaptive-learning-rate",
+            topic: "Loss functions and optimizers",
+            character: 'junior',
+            scenario: "Alex's model training is diverging, and he suspects exploding gradients. 'My loss just shot to infinity! Which optimizer can actually *handle* this?'",
+            correctOutcome: {
+              text: "You recommended Adam. 'You're a lifesaver!' Alex exclaims. 'My model is finally converging!' He's now a true believer in adaptive optimizers, and his project is back on track.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,adam-optimizer,converging-loss,office-solution', // Alex with converging loss graph
+            },
+            incorrectOutcome: {
+              text: "You told him to use plain SGD. Alex's model continues to explode. 'It just makes things worse!' he wails. You've offered a solution that requires more careful tuning, making his problem even harder.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,sgd-loss-explosion,training-fail,office-despair', // Alex frustrated, loss exploding
+            },
+          },
+        ],
+        'learning-paradigms': [
+          // Supervised Learning in Deep Learning
+          {
+            question: "The boss asks: 'Which learning paradigm relies on data that has both input features and corresponding output labels?'",
+            options: ["Unsupervised Learning", "Reinforcement Learning", "Supervised Learning", "Self-supervised Learning"],
+            correctAnswerIndex: 2,
+            explanation: "Supervised learning involves training a model on a labeled dataset, where each input has an associated correct output, allowing the model to learn the mapping between them.",
+            image: "https://source.unsplash.com/random/400x200/?supervised-learning,labeled-data,classification-regression",
+            topic: "Supervised Learning",
+            character: 'boss',
+            scenario: "The boss is explaining a new project to a client and needs to quickly differentiate learning types. 'Labeled data... what kind of learning is that?'",
+            correctOutcome: {
+              text: "You quickly answered 'Supervised Learning'. The boss nods, 'Spot on!' Your quick recall helps him smoothly continue his presentation, making the company look sharp.",
+              image: 'https://picsum.photos/id/1059/600/300', // Image: Boss giving a thumbs up during presentation
+            },
+            incorrectOutcome: {
+              text: "You hesitated and said 'Unsupervised Learning'. The boss glares. 'But it has labels! That's not unsupervised!' You've made him look foolish in front of a client, and the tension is palpable.",
+              image: 'https://source.unsplash.com/random/600x300/?boss,angry,client,confused,unsupervised-labeled,office-embarrassment', // Image: Boss looking embarrassed, client looking confused
+            },
+          },
+          {
+            question: "Alex is building a model to predict house prices based on features like size, location, and number of rooms, where each house has a known price. What type of supervised learning task is this?",
+            options: ["Classification", "Clustering", "Regression", "Dimensionality Reduction"],
+            correctAnswerIndex: 2,
+            explanation: "Regression is a supervised learning task where the goal is to predict a continuous output value (e.g., house price, temperature), as opposed to discrete categories (classification).",
+            image: "https://source.unsplash.com/random/400x200/?regression,house-prices,predictive-model,supervised-learning",
+            topic: "Supervised Learning",
+            character: 'junior',
+            scenario: "Alex is working on a house price prediction model. 'Since I have the actual prices, is this classification or something else?'",
+            correctOutcome: {
+              text: "You clarified it's Regression. 'Ah, continuous values!' Alex now understands the distinction and is building an accurate prediction model. You've leveled up his understanding of supervised tasks.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,house-price-prediction,regression-graph,office-success', // Alex with successful regression model
+            },
+            incorrectOutcome: {
+              text: "You called it 'Classification'. Alex spent days trying to categorize house prices into 'high', 'medium', 'low'. 'It says my $500k house is 'medium'!' he shouts. The model is useless for predicting exact values.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,house-price-classification-fail,office-chaos,screaming', // Alex frustrated, house prices categorized poorly
+            },
+          },
+          {
+            question: "The CTO wants a model to identify if an incoming email is 'spam' or 'not spam'. What type of supervised learning task is this?",
+            options: ["Regression", "Clustering", "Binary Classification", "Multi-class Classification"],
+            correctAnswerIndex: 2,
+            explanation: "Binary classification is a supervised learning task that involves categorizing data into one of two mutually exclusive classes (e.g., spam/not spam, true/false, pass/fail).",
+            image: "https://source.unsplash.com/random/400x200/?binary-classification,spam-detection,supervised-learning-task",
+            topic: "Supervised Learning",
+            character: 'boss',
+            scenario: "The CTO needs an email filter. 'We need to sort emails into two bins: spam or not spam. What's that called?'",
+            correctOutcome: {
+              text: "You immediately identified it as Binary Classification. 'Exactly!' the CTO replies. 'Your clarity helps us define the problem right!' Your quick response keeps the project moving.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,email-filter,binary-classification-success,office-efficiency', // CTO approving email filter
+            },
+            incorrectOutcome: {
+              text: "You called it 'Multi-class Classification'. The CTO looks confused. 'But there are only two categories! Is there something I'm missing?' You've introduced unnecessary complexity and confusion.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,multi-class-binary,office-mistake,whiteboard-confusion', // CTO confused at whiteboard
+            },
+          },
+
+          // Unsupervised Learning in Deep Learning
+          {
+            question: "Alex is exploring data without labels. Clustering algorithms like K-means are examples of which type of learning?",
+            options: ["Supervised Learning", "Unsupervised Learning", "Semi-supervised Learning", "Reinforcement Learning"],
+            correctAnswerIndex: 1,
+            explanation: "Unsupervised learning focuses on finding hidden patterns or structures in unlabeled data. Clustering algorithms group similar data points together based on their inherent characteristics without any prior knowledge of categories.",
+            image: "https://source.unsplash.com/random/400x200/?unsupervised-learning,clustering-algorithm,unlabeled-data",
+            topic: "Unsupervised Learning",
+            character: 'junior',
+            scenario: "Alex is given a new dataset without any labels. 'What even *is* this? How do I make sense of it without answers?' he asks, bewildered.",
+            correctOutcome: {
+              text: "You guided Alex to Unsupervised Learning, explaining clustering. 'Amazing! So I can find patterns even without labels!' Alex is thrilled to explore the data, and you've unlocked a new skill for him.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,data-clustering,visualization,office-insight', // Alex with a beautiful data clustering visualization
+            },
+            incorrectOutcome: {
+              text: "You told him to try 'Reinforcement Learning'. Alex spent days trying to define rewards for data points. 'It just gives me a 'game over' error!' he yells. The data remains a mystery, and Alex is utterly frustrated.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,game-over,reinforcement-learning-fail,office-chaos', // Alex looking defeated, screen showing a "Game Over" message
+            },
+          },
+          {
+            question: "The boss wants to reduce the number of features in a high-dimensional dataset for better visualization and faster processing. What type of unsupervised learning technique would achieve this?",
+            options: ["Classification", "Regression", "Dimensionality Reduction (e.g., PCA, Autoencoders)", "Clustering"],
+            correctAnswerIndex: 2,
+            explanation: "Dimensionality reduction techniques (like PCA or Autoencoders) are unsupervised methods that transform high-dimensional data into a lower-dimensional representation while preserving as much relevant information as possible, useful for visualization and efficiency.",
+            image: "https://source.unsplash.com/random/400x200/?dimensionality-reduction,pca,data-visualization,unsupervised-learning",
+            topic: "Unsupervised Learning",
+            character: 'boss',
+            scenario: "The CTO has a giant dataset with hundreds of features. 'How do we make this manageable and visual without losing its essence?'",
+            correctOutcome: {
+              text: "You suggested Dimensionality Reduction. 'Brilliant! We can finally see patterns in this monster dataset!' The CTO is thrilled by the newfound clarity and efficiency.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,data-visualization,pca-chart,office-efficiency', // CTO approving data visualization
+            },
+            incorrectOutcome: {
+              text: "You advised 'Clustering'. The CTO looks confused. 'But that just groups similar data. It doesn't make it smaller!' You've misunderstood the core requirement, leading to an inefficient approach.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,clustering,dimensionality-reduction-fail,office-frustration', // CTO confused by clustering
+            },
+          },
+          {
+            question: "Alex is trying to identify distinct customer segments from purchase history without any predefined categories. What unsupervised learning technique is best suited for this?",
+            options: ["Anomaly Detection", "Association Rule Mining", "Clustering", "Supervised Classification"],
+            correctAnswerIndex: 2,
+            explanation: "Clustering algorithms are designed to discover natural groupings or structures within unlabeled data, making them ideal for tasks like customer segmentation where the categories are not known beforehand.",
+            image: "https://source.unsplash.com/random/400x200/?customer-segmentation,clustering,unsupervised-marketing",
+            topic: "Unsupervised Learning",
+            character: 'junior',
+            scenario: "Alex has raw customer data and wants to find distinct groups. 'How do I figure out who our different customer types are without having labels for them?'",
+            correctOutcome: {
+              text: "You guided Alex to Clustering. 'Perfect! I can find our VIPs and the bargain hunters!' Alex is now a data-driven marketer, thanks to your unsupervised wisdom.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,customer-segmentation-chart,data-insight,office-success', // Alex happy with customer segments
+            },
+            incorrectOutcome: {
+              text: "You told him to try 'Anomaly Detection'. Alex started identifying every customer as an 'anomaly'. 'Our marketing campaign is targeting *everyone* as weird!' he shouts. The marketing team is furious.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,anomaly-marketing,office-chaos,marketing-team-angry', // Alex frustrated, marketing team angry
+            },
+          },
+
+          // Semi-supervised Learning in Deep Learning
+          {
+            question: "The boss is proposing a new project with limited labeled data. What characterizes 'Semi-supervised Learning'?",
+            options: [
+              "Learning only from unlabeled data.",
+              "Learning only from labeled data.",
+              "Learning from a combination of a small amount of labeled data and a large amount of unlabeled data.",
+              "Learning by trial and error in an environment."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Semi-supervised learning bridges supervised and unsupervised learning, leveraging both labeled and unlabeled data, which is particularly useful when obtaining large labeled datasets is costly.",
+            image: "https://source.unsplash.com/random/400x200/?semi-supervised-learning,labeled-unlabeled-data,cost-effective-ai",
+            topic: "Semi-supervised Learning",
+            character: 'boss',
+            scenario: "The boss is brainstorming solutions for a project with scarce labeled data. 'How do we make the most of what we have, plus all this raw data?'",
+            correctOutcome: {
+              text: "You quickly suggested Semi-supervised Learning. 'That's brilliant!' the boss exclaims. 'We can leverage our existing data much better!' You've just greenlit an innovative approach for the team.",
+              image: 'https://picsum.photos/id/1063/600/300', // Image: Boss and team brainstorming successfully
+            },
+            incorrectOutcome: {
+              text: "You said 'Learning only from unlabeled data'. The boss looks confused. 'But we *do* have some labels. Why ignore them?' You missed a key opportunity to propose an efficient strategy.",
+              image: 'https://source.unsplash.com/random/600x300/?boss,confused,unlabeled-only,missing-opportunity,office-mistake', // Image: Boss looking puzzled at a graph showing only unlabeled data
+            },
+          },
+          {
+            question: "Alex has a few labeled images of rare diseases and thousands of unlabeled ones. What common technique in semi-supervised learning involves training a model on labeled data and then using that model to generate pseudo-labels for unlabeled data, which are then used for further training?",
+            options: ["Active Learning", "Self-training / Pseudo-labeling", "Transfer Learning", "Zero-shot Learning"],
+            correctAnswerIndex: 1,
+            explanation: "Self-training, often using pseudo-labeling, is a semi-supervised technique where a model initially trained on labeled data infers labels for unlabeled data. High-confidence pseudo-labels are then added to the training set for iterative model improvement.",
+            image: "https://source.unsplash.com/random/400x200/?pseudo-labeling,self-training,semi-supervised-medical",
+            topic: "Semi-supervised Learning",
+            character: 'junior',
+            scenario: "Alex has very few labeled rare disease images. 'I can't get more labels! Can the model somehow *label itself* from the huge unlabeled pile?'",
+            correctOutcome: {
+              text: "You introduced him to Pseudo-labeling. 'Amazing! The model can teach itself!' Alex is now building a powerful medical diagnostic tool with minimal human labeling. You're a wizard!",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,medical-ai,pseudo-labeling-success,office-innovation', // Alex with successful medical AI
+            },
+            incorrectOutcome: {
+              text: "You told him it was impossible without more manual labels. Alex sighs, contemplating quitting to become a professional image labeler. 'My research is dead,' he mumbles. You've prematurely killed an innovative project.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,depressed,manual-labeling,endless-task,office-despair', // Alex contemplating endless labeling
+            },
+          },
+          {
+            question: "The CTO wants to improve a model's performance on a task where acquiring a large amount of labeled data is prohibitively expensive. Why is semi-supervised learning a particularly attractive option here?",
+            options: [
+              "It completely eliminates the need for any labeled data.",
+              "It significantly reduces model training time.",
+              "It can leverage abundant unlabeled data to improve model generalization, compensating for scarce labeled data.",
+              "It guarantees perfect model accuracy."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "The primary benefit of semi-supervised learning is its ability to utilize vast amounts of readily available unlabeled data, alongside a small labeled set, to learn more robust and generalized representations, which can lead to better performance than supervised learning alone when labeled data is limited.",
+            image: "https://source.unsplash.com/random/400x200/?cost-effective-ai,unlabeled-data-advantage,semi-supervised-benefits",
+            topic: "Semi-supervised Learning",
+            character: 'boss',
+            scenario: "The CTO is frustrated by labeling costs. 'We can't afford to label millions of data points! How can AI help without breaking the bank on human annotators?'",
+            correctOutcome: {
+              text: "You explained how semi-supervised learning leverages unlabeled data. 'That's our solution!' the CTO declares. 'Cost-effective AI, here we come!' Your insight just saved the company millions.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,cost-saving,unlabeled-data,office-success', // CTO happy about cost savings
+            },
+            incorrectOutcome: {
+              text: "You claimed it 'completely eliminates labeled data'. The CTO looks confused. 'But we *do* have some labels. Why ignore them?' You've overpromised and created false expectations.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,frustrated,overpromise-ai,false-expectations,office-panic', // CTO frustrated by false expectations
+            },
+          },
+
+          // Self-supervised Learning in Deep Learning
+          {
+            question: "Alex wants to pre-train a model without manual labels. Which of these is a hallmark of 'Self-supervised Learning'?",
+            options: [
+              "Requires manual labeling of all training data.",
+              "Learns by predicting future rewards in an environment.",
+              "Generates its own labels from the input data to learn representations.",
+              "Relies on human feedback for error correction."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Self-supervised learning generates pseudo-labels from the input data itself (e.g., predicting missing parts of an image or future words in a sentence) to train a model for feature extraction, often as a pre-training step.",
+            image: "https://source.unsplash.com/random/400x200/?self-supervised-learning,pretext-task,unlabeled-data-pretraining",
+            topic: "Self-supervised Learning",
+            character: 'junior',
+            scenario: "Alex needs to pre-train a model on a massive dataset, but manual labeling is impossible. 'Is there *any* way to get labels without, well, labeling?'",
+            correctOutcome: {
+              text: "You introduced Alex to the magic of Self-supervised Learning. 'So it can label itself?!' he marvels. 'This changes everything!' You've given him a powerful tool for large-scale, unlabeled data.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,excited,self-supervised-diagram,new-tool,office-innovation', // Alex pointing excitedly at a self-supervised task
+            },
+            incorrectOutcome: {
+              text: "You told him it requires manual labeling. Alex sighs dramatically. 'Well, I guess I'll just spend the next two years clicking buttons then.' He looks utterly defeated, and the project is deadlocked.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,depressed,manual-labeling-endless,office-despair,clicking', // Alex staring at an endless labeling task, forlorn
+            },
+          },
+          {
+            question: "The boss asks about a common 'pretext task' in self-supervised learning for computer vision. Which task involves predicting the relative position of patches within an image?",
+            options: ["Image classification", "Image generation", "Jigsaw puzzle solving / Relative patch prediction", "Object detection"],
+            correctAnswerIndex: 2,
+            explanation: "The jigsaw puzzle task involves shuffling image patches and then training a model to predict their original relative positions. This forces the model to learn meaningful visual representations without explicit human labels.",
+            image: "https://source.unsplash.com/random/400x200/?jigsaw-puzzle-ai,image-patches,self-supervised-vision",
+            topic: "Self-supervised Learning",
+            character: 'boss',
+            scenario: "The CTO heard about models learning by 'solving puzzles'. 'What kind of puzzles are we talking about for images?'",
+            correctOutcome: {
+              text: "You explained the jigsaw puzzle task in self-supervised learning. 'Fascinating! So the AI teaches itself image understanding!' The CTO is impressed by the ingenuity of the approach.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,jigsaw-puzzle-solved,ai-learning,office-insight', // CTO approving a solved AI puzzle
+            },
+            incorrectOutcome: {
+              text: "You mentioned 'Image classification'. The CTO looks confused. 'But that needs labels! You said no labels!' You've made the CTO question the entire premise of self-supervised learning.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,image-classification,self-supervised-fail,office-frustration', // CTO confused by contradiction
+            },
+          },
+          {
+            question: "Alex is working with audio data and wants to apply self-supervised learning. Which pretext task for audio involves predicting future segments of an audio clip given past segments?",
+            options: ["Text generation", "Speech recognition", "Predicting future audio context (e.g., contrastive learning variants)", "Sound classification"],
+            correctAnswerIndex: 2,
+            explanation: "Predicting future context or masking parts of the audio and having the model fill them in are common self-supervised pretext tasks for audio data. Contrastive learning methods, like CPC (Contrastive Predictive Coding), are often used here.",
+            image: "https://source.unsplash.com/random/400x200/?audio-self-supervised,contrastive-learning,future-prediction-audio",
+            topic: "Self-supervised Learning",
+            character: 'junior',
+            scenario: "Alex has a huge archive of unlabeled voice recordings. 'How can I get the model to learn features from these without transcribing everything?'",
+            correctOutcome: {
+              text: "You suggested predicting future audio context. 'Brilliant! The model can learn from the flow of speech itself!' Alex is now pre-training powerful audio models effortlessly. You're his audio AI guru!",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,audio-waveform-analysis,self-supervised-audio,office-success', // Alex happy with audio analysis
+            },
+            incorrectOutcome: {
+              text: "You told him to try 'Speech Recognition'. Alex spent weeks trying to build a speech recognizer without any labeled transcripts. 'It just outputs static!' he shouts. You've sent him on a technically impossible task.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,speech-recognition-fail,static-noise,office-chaos', // Alex frustrated, speech recognizer outputting static
+            },
+          },
+
+          // Reinforcement Learning in Deep Learning
+          {
+            question: "The boss is considering an AI for a robotic arm. Which component is central to a Reinforcement Learning setup?",
+            options: ["A labeled dataset", "A loss function and optimizer", "An agent, environment, actions, and rewards", "A pre-trained model for fine-tuning"],
+            correctAnswerIndex: 2,
+            explanation: "Reinforcement learning involves an agent interacting with an environment, taking actions, and receiving rewards (or penalties) to learn an optimal policy for achieving a goal.",
+            image: "https://source.unsplash.com/random/400x200/?reinforcement-learning,agent-environment,robotics-ai",
+            topic: "Reinforcement Learning",
+            character: 'boss',
+            scenario: "The boss is enthusiastic about deploying AI in robotics. 'For our new robot, what are the absolute core elements of a learning system that would help it learn a task?'",
+            correctOutcome: {
+              text: "You precisely described the agent-environment-action-reward loop. 'That's it! The robot learns by doing!' The boss is thrilled with your grasp of cutting-edge AI for robotics.",
+              image: 'https://source.unsplash.com/random/600x300/?robot,arm,successful-task,ai-robotics,office-innovation', // Robotic arm successfully performing a task
+            },
+            incorrectOutcome: {
+              text: "You focused on 'A labeled dataset'. The boss looks confused. 'But the robot is *exploring* a new environment. How do we label its experiences beforehand?' You've sent him down the wrong path, and the robot is now just flailing.",
+              image: 'https://source.unsplash.com/random/600x300/?robot,arm,flailing,chaos,cto-frustrated,office-disaster', // Robotic arm flailing wildly, chaos ensues
+            },
+          },
+          {
+            question: "Alex is trying to build an AI to play a game. What is the 'policy' in Reinforcement Learning?",
+            options: ["The game's rules.", "A function that maps states to actions.", "The amount of reward the agent receives.", "The total score achieved in the game."],
+            correctAnswerIndex: 1,
+            explanation: "The policy in reinforcement learning is the strategy that the agent uses to determine its next action based on the current state of the environment. It's essentially the agent's 'brain' or decision-making function.",
+            image: "https://source.unsplash.com/random/400x200/?reinforcement-learning-policy,ai-game-playing,state-action-mapping",
+            topic: "Reinforcement Learning",
+            character: 'junior',
+            scenario: "Alex is building an AI for a complex strategy game. 'What's the 'policy' in RL? Is it just the rules?'",
+            correctOutcome: {
+              text: "You defined the 'policy' as mapping states to actions. 'Aha! So it's the strategy!' Alex now understands how his AI will make intelligent decisions in the game, and he's ready to code.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,ai-game,strategy-diagram,office-success', // Alex happy, AI game strategy diagram
+            },
+            incorrectOutcome: {
+              text: "You told him it was 'the game's rules'. Alex hardcoded all the game rules directly into the agent. 'It just makes random moves following rules!' he shouts. His 'AI' is now just a clumsy robot following instructions, not learning.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,ai-game-fail,hardcoded,office-chaos', // Alex frustrated, AI game failing
+            },
+          },
+          {
+            question: "The CTO asks: 'What is the 'exploration-exploitation dilemma' in Reinforcement Learning?'",
+            options: [
+              "Whether to use a GPU or a CPU for training.",
+              "The trade-off between trying new actions to find better strategies (exploration) and taking known good actions to maximize immediate reward (exploitation).",
+              "The choice between using supervised or unsupervised learning.",
+              "The balance between training time and inference speed."
+            ],
+            correctAnswerIndex: 1,
+            explanation: "The exploration-exploitation dilemma is a fundamental challenge in RL. An agent must decide whether to explore new, potentially better actions (exploration) or exploit its current knowledge to maximize immediate rewards (exploitation). Balancing these is key to optimal learning.",
+            image: "https://source.unsplash.com/random/400x200/?exploration-exploitation,reinforcement-learning-dilemma,ai-decision-making",
+            topic: "Reinforcement Learning",
+            character: 'boss',
+            scenario: "The CTO is concerned our RL agent might get stuck. 'How do we make sure our AI doesn't just do the same thing forever without trying new things?'",
+            correctOutcome: {
+              text: "You precisely explained the exploration-exploitation dilemma. 'Exactly! We need balance!' The CTO is impressed by your understanding of this core challenge in AI decision-making.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,ai-dilemma-solved,strategic-thinking,office-insight', // CTO approving a balanced approach
+            },
+            incorrectOutcome: {
+              text: "You said it was about 'GPU vs CPU'. The CTO looks utterly baffled. 'That's a hardware choice, not a learning dilemma!' You've given a completely irrelevant answer, and the CTO now questions your understanding of RL fundamentals.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,gpu-cpu,rl-dilemma-fail,office-frustration', // CTO confused by GPU/CPU answer
+            },
+          },
+        ],
+        'applications-research': [
+          // Applications of Deep Learning in the real world
+          {
+            question: "The boss needs a compelling example of DL's real-world impact. Which application is a prime example of Deep Learning's success in natural language processing?",
+            options: [
+              "Predicting house prices using linear regression.",
+              "Image segmentation in medical diagnostics.",
+              "Machine translation (e.g., Google Translate).",
+              "Detecting anomalies in financial transactions."
+            ],
+            correctAnswerIndex: 2,
+            explanation: "Deep Learning models, particularly transformer-based architectures, have revolutionized machine translation, achieving highly fluent and contextually accurate translations.",
+            image: "https://source.unsplash.com/random/400x200/?machine-translation,nlp-deep-learning,real-world-ai",
+            topic: "Applications of Deep Learning",
+            character: 'boss',
+            scenario: "The boss needs a 'wow' factor for a presentation on DL applications. 'Give me a killer example of Deep Learning in NLP!'",
+            correctOutcome: {
+              text: "You immediately cited machine translation. 'Excellent! The client will love that example!' Your ability to quickly provide impactful examples makes you a valuable asset.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,presenting,machine-translation,global-communication,office-success', // Boss confidently presenting machine translation
+            },
+            incorrectOutcome: {
+              text: "You suggested linear regression for house prices. The boss sighs. 'While useful, that's not exactly 'Deep Learning' or 'NLP'.' He looks disappointed, having hoped for something more cutting-edge.",
+              image: 'https://source.unsplash.com/random/600x300/?boss,disappointed,linear-regression,ai-application-fail,office-frustration', // Boss looking unimpressed, a basic regression line graph
+            },
+          },
+          {
+            question: "Alex is inspired by self-driving cars. What Deep Learning application is crucial for these vehicles to perceive their environment and identify objects like pedestrians, other vehicles, and traffic signs?",
+            options: ["Natural Language Generation", "Time Series Forecasting", "Object Detection and Semantic Segmentation", "Speech Synthesis"],
+            correctAnswerIndex: 2,
+            explanation: "Object detection identifies and localizes specific objects in an image or video, while semantic segmentation classifies each pixel of an image into a predefined class. Both are vital for autonomous driving perception.",
+            image: "https://source.unsplash.com/random/400x200/?autonomous-driving,object-detection,semantic-segmentation,computer-vision",
+            topic: "Applications of Deep Learning",
+            character: 'junior',
+            scenario: "Alex is fascinated by self-driving cars. 'How do they 'see' pedestrians and signs? Is it just... magic?'",
+            correctOutcome: {
+              text: "You explained Object Detection and Semantic Segmentation. 'That's incredible! So they literally 'see' the world!' Alex is now eager to delve into computer vision for autonomous systems. You've fueled his passion!",
+              image: 'https://source.unsplash.com/random/600x300/?developer,excited,self-driving-car,computer-vision-diagram,office-innovation', // Alex excited about self-driving car tech
+            },
+            incorrectOutcome: {
+              text: "You said 'Speech Synthesis'. Alex looks utterly confused. 'So the car talks to the pedestrians to identify them?' You've sent him down a path that would make autonomous cars incredibly verbose and ineffective.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,confused,self-driving-car-fail,speech-synthesis,office-chaos', // Alex confused, self-driving car diagram with speech bubbles
+            },
+          },
+          {
+            question: "The CTO wants to develop an AI that can generate realistic human faces for virtual avatars. Which Deep Learning architecture is best suited for generating new, highly realistic synthetic data samples like faces?",
+            options: ["Recurrent Neural Network (RNN)", "Variational Autoencoder (VAE)", "Generative Adversarial Network (GAN)", "Feedforward Neural Network (FNN)"],
+            correctAnswerIndex: 2,
+            explanation: "Generative Adversarial Networks (GANs) are renowned for their ability to generate highly realistic and novel data samples, particularly images, through their adversarial training process between a generator and discriminator.",
+            image: "https://source.unsplash.com/random/400x200/?generative-adversarial-network,synthetic-faces,ai-art",
+            topic: "Applications of Deep Learning",
+            character: 'boss',
+            scenario: "The CTO needs an AI to create convincing, unique human faces for our new metaverse project. 'How do we make brand new, realistic faces?'",
+            correctOutcome: {
+              text: "You immediately suggested GANs. 'Perfect! That's the cutting edge we need!' The CTO is thrilled with the potential for endless unique avatars. You've enabled a new frontier in digital identity!",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,metaverse,synthetic-faces,office-innovation', // CTO approving GAN for metaverse
+            },
+            incorrectOutcome: {
+              text: "You said 'Recurrent Neural Network'. The CTO looks utterly baffled. 'RNNs are for sequences, not generating images! Are you sure you're up-to-date?' You've given a completely inappropriate recommendation for the task.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,angry,rnn-image-generation-fail,out-of-date,office-frustration', // CTO angry about outdated info
+            },
+          },
+
+          // Notes on research papers in Deep Learning
+          {
+            question: "Alex is writing a paper. When reading a Deep Learning research paper, what section would typically describe the dataset used, model architecture, and training setup?",
+            options: ["Introduction", "Related Work", "Methodology", "Conclusion"],
+            correctAnswerIndex: 2,
+            explanation: "The Methodology section provides the crucial details on how the research was conducted, including experimental design, model specifics, and implementation details.",
+            image: "https://source.unsplash.com/random/400x200/?research-paper,methodology-section,academic-writing,deep-learning-study",
+            topic: "Notes on research papers",
+            character: 'junior',
+            scenario: "Alex is trying to replicate a paper's results but can't find the model details. 'Where do they even *put* the training setup info?!'",
+            correctOutcome: {
+              text: "You directed Alex straight to the Methodology section. 'Of course! It was there all along!' He's back on track, grateful for your guidance on navigating academic papers.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,relief,research-paper-solved,methodology-highlighted,office-learning', // Alex pointing at the methodology section with relief
+            },
+            incorrectOutcome: {
+              text: "You told him to check the Introduction. Alex spent hours re-reading the intro, getting more frustrated. 'There's nothing here but background info!' His progress is halted, and he's losing faith in academic literature.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,research-paper-intro,confused,office-despair', // Alex looking frustrated at a blank screen
+            },
+          },
+          {
+            question: "The boss wants to review the novel contributions of a research paper. Which section of a Deep Learning research paper typically summarizes the main findings, discusses limitations, and suggests future work?",
+            options: ["Abstract", "Introduction", "Experiments", "Conclusion and Future Work"],
+            correctAnswerIndex: 3,
+            explanation: "The Conclusion and Future Work section ties everything together, summarizing the key contributions, acknowledging any shortcomings, and outlining potential avenues for further research.",
+            image: "https://source.unsplash.com/random/400x200/?research-paper-conclusion,future-work,academic-findings",
+            topic: "Notes on research papers",
+            character: 'boss',
+            scenario: "The CTO just handed you a dense paper. 'What's the TL;DR version of their impact, and what's next?'",
+            correctOutcome: {
+              text: "You pointed directly to the Conclusion. 'Ah, the essence!' the CTO nods. 'Efficient reading, just what I needed!' Your guidance helps him quickly grasp the core value.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,research-summary,efficient-reading,office-success', // CTO approving efficient reading
+            },
+            incorrectOutcome: {
+              text: "You suggested the 'Experiments' section. The CTO spent an hour looking at tables and graphs. 'This tells me *how* they did it, not *what* they found or *why it matters*!' You've wasted his valuable time.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,frustrated,research-experiments,wasted-time,office-chaos', // CTO frustrated at wasted time
+            },
+          },
+          {
+            question: "Alex needs to find out what related work has been done in a field before diving into a new research area. Which section of a research paper would he consult?",
+            options: ["Abstract", "Related Work", "Appendices", "Acknowledgements"],
+            correctAnswerIndex: 1,
+            explanation: "The 'Related Work' section provides a comprehensive overview of previous research relevant to the paper's topic, positioning the current work within the broader academic landscape.",
+            image: "https://source.unsplash.com/random/400x200/?related-work,literature-review,academic-research-overview",
+            topic: "Notes on research papers",
+            character: 'junior',
+            scenario: "Alex is starting a brand new research idea. 'I don't want to reinvent the wheel! Where do I find out what others have already done?'",
+            correctOutcome: {
+              text: "You directed him to 'Related Work'. 'Perfect! A roadmap of past discoveries!' Alex is now efficiently building on existing knowledge, avoiding redundant efforts.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,happy,research-roadmap,literature-review-success,office-insight', // Alex happy, reviewing literature
+            },
+            incorrectOutcome: {
+              text: "You told him to check the 'Acknowledgements'. Alex spent an hour looking at lists of funding agencies and thank you notes. 'This doesn't help me at all!' he groans. You've sent him on a wild goose chase.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,frustrated,acknowledgements-fail,wild-goose-chase,office-despair', // Alex frustrated, looking at acknowledgements
+            },
+          },
+
+          // Ethical considerations in Deep Learning
+          {
+            question: "The boss is worried about ethics. Which ethical concern is particularly relevant to Deep Learning models used in decision-making systems (e.g., loan applications or hiring)?",
+            options: ["Computational efficiency.", "Ease of deployment.", "Algorithmic bias and fairness.", "Required storage space."],
+            correctAnswerIndex: 2,
+            explanation: "Deep Learning models can inadvertently learn and perpetuate biases present in their training data, leading to unfair or discriminatory outcomes, which is a significant ethical concern.",
+            image: "https://source.unsplash.com/random/400x200/?algorithmic-bias,ethics-ai,fairness-in-ai",
+            topic: "Ethical considerations",
+            character: 'boss',
+            scenario: "The boss is concerned about a new AI hiring tool. 'What's our biggest ethical challenge with these powerful decision-making AIs?'",
+            correctOutcome: {
+              text: "You emphasized algorithmic bias and fairness. 'Exactly! We need to ensure our AI is equitable.' The boss is reassured by your awareness and commitment to responsible AI development.",
+              image: 'https://source.unsplash.com/random/600x300/?diverse-team,discussing-ethics,ai-fairness,office-responsibility,success', // Diverse team discussing ethical AI
+            },
+            incorrectOutcome: {
+              text: "You focused on 'Required storage space'. The boss looks exasperated. 'While relevant, that's not the *ethical* problem I'm talking about!' He wonders if you truly grasp the broader implications of AI.",
+              image: 'https://source.unsplash.com/random/600x300/?boss,stern,massive-hard-drive,ethics-fail,office-frustration', // Boss looking stern, a massive hard drive on his desk
+            },
+          },
+          {
+            question: "Alex is concerned about data privacy. Which ethical principle emphasizes that data collected for one purpose should not be used for another without explicit consent, and that personal data should be protected?",
+            options: ["Transparency", "Accountability", "Privacy and Data Governance", "Beneficence"],
+            correctAnswerIndex: 2,
+            explanation: "The principle of privacy and data governance mandates careful handling of personal data, including consent, purpose limitation, data minimization, and robust security measures to protect individual privacy.",
+            image: "https://source.unsplash.com/random/400x200/?data-privacy,gdpr,ethical-ai-data",
+            topic: "Ethical considerations",
+            character: 'junior',
+            scenario: "Alex is about to use customer data for a new, unrelated AI project. 'It's just data, right? No one will mind if we use it for something else?'",
+            correctOutcome: {
+              text: "You stopped Alex, emphasizing Privacy and Data Governance. 'You're right! We need to respect customer consent!' Alex understands the gravity of data privacy, saving the company from a major legal and ethical nightmare.",
+              image: 'https://source.unsplash.com/random/600x300/?developer,responsible-ai,data-privacy-policy,legal-compliance,office-integrity', // Alex understanding data privacy policy
+            },
+            incorrectOutcome: {
+              text: "You shrugged, saying 'It's probably fine.' Days later, a massive data privacy scandal hits the news, tracing back to Alex's project. The company's reputation is in tatters, and lawyers are calling.",
+              image: 'https://source.unsplash.com/random/600x300/?data-breach,news-headline,developer-scared,office-panic,lawyers-calling', // News headline: "Data Breach Scandal!"
+            },
+          },
+          {
+            question: "The CTO wants our AI systems to be understandable. Which ethical principle refers to the need for AI systems to operate in a way that allows their decision-making processes to be comprehensible to humans?",
+            options: ["Autonomy", "Transparency and Explainability", "Robustness", "Equity"],
+            correctAnswerIndex: 1,
+            explanation: "Transparency and explainability are crucial for building trust in AI. It means being able to understand why an AI made a particular decision, especially in critical applications like healthcare or finance.",
+            image: "https://source.unsplash.com/random/400x200/?explainable-ai,transparency-ai,black-box-problem",
+            topic: "Ethical considerations",
+            character: 'boss',
+            scenario: "The CTO is concerned about 'black box' AI models. 'We need our AI to be accountable. How do we make sure we can understand *why* it made a decision?'",
+            correctOutcome: {
+              text: "You highlighted Transparency and Explainability. 'Exactly! Trust requires understanding!' The CTO is reassured that our AI will be auditable and ethically sound.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,approving,explainable-ai-diagram,transparent-code,office-trust', // CTO approving XAI diagram
+            },
+            incorrectOutcome: {
+              text: "You focused on 'Autonomy'. The CTO looks confused. 'Autonomy means it makes its *own* choices. That doesn't help us understand *them*!' You've completely missed the point about explainability, potentially leading to untrustworthy AI.",
+              image: 'https://source.unsplash.com/random/600x300/?cto,confused,autonomous-ai,explainable-ai-fail,office-frustration', // CTO confused by autonomous AI
+            },
+          },
+        ],
+      };
+
+      // Helper function to calculate level and title
+      const calculateLevelAndTitle = (xp) => {
+        let currentLevel = 1;
+        for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+          if (xp >= LEVEL_THRESHOLDS[i].xp) {
+            currentLevel = LEVEL_THRESHOLDS[i].level;
+            break;
+          }
+        }
+        const title = USER_TITLES[currentLevel] || USER_TITLES[1]; // Fallback to Level 1 title
+        return { level: currentLevel, title };
+      };
+
+      // ----- Components (adapted for story elements) -----
+
+      const LoadingSpinner = () => {
+        return (
+          <div className="flex flex-col items-center justify-center p-8">
+            <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-yellow-400"></div>
+            <p className="text-xl mt-4 text-gray-200">Processing complex models...</p>
+          </div>
+        );
+      };
+
+      const Button = ({ children, className, ...props }) => {
+        return (
+          <button
+            className={`font-bold py-3 px-6 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:ring-opacity-75 transition duration-300 ease-in-out transform hover:scale-105 ${className}`}
+            {...props}
+          >
+            {children}
+          </button>
+        );
+      };
+
+      const ScoreDisplay = ({
+        currentQuestionNumber,
+        totalQuestions,
+        score,
+        xp,
+        level,
+        title,
+        onLevelUp
+      }) => {
+        const progressPercentage = (currentQuestionNumber / totalQuestions) * 100;
+        const currentLevelThreshold = LEVEL_THRESHOLDS.find(lt => lt.level === level);
+        const nextLevelThreshold = LEVEL_THRESHOLDS.find(lt => lt.level === level + 1);
+
+        const xpToNextLevel = nextLevelThreshold ? nextLevelThreshold.xp - xp : 0;
+        const xpProgressWithinLevel = currentLevelThreshold ? xp - currentLevelThreshold.xp : 0;
+        const xpRequiredForCurrentLevel = nextLevelThreshold ? nextLevelThreshold.xp - currentLevelThreshold.xp : 0;
+        const xpProgressPercentage = xpRequiredForCurrentLevel > 0 ? (xpProgressWithinLevel / xpRequiredForCurrentLevel) * 100 : 100;
+
+        const prevLevelRef = useRef(level);
+
+        useEffect(() => {
+          if (level > prevLevelRef.current) {
+            onLevelUp(level); // Trigger level up animation in parent
+          }
+          prevLevelRef.current = level;
+        }, [level, onLevelUp]);
+
+
+        return (
+          <div className="sticky top-0 z-10 w-full bg-gradient-to-r from-indigo-900 to-purple-900 p-4 sm:p-5 rounded-b-xl shadow-lg flex flex-col items-center border-b-2 border-purple-700">
+            <div className="flex flex-wrap justify-center sm:justify-between w-full max-w-2xl text-lg sm:text-xl font-semibold mb-3 space-x-2 sm:space-x-0">
+              <span className="text-yellow-300">Score: <span className="text-green-400">{score}</span></span>
+              <span className="text-blue-300">Tasks: <span className="text-white">{currentQuestionNumber}</span> / <span className="text-white">{totalQuestions}</span></span>
+              <span className="text-pink-300">XP: <span className="text-orange-400">{xp}</span></span>
+            </div>
+             <div className="flex flex-col items-center w-full max-w-2xl text-base sm:text-lg font-semibold mb-3">
+                <span className="text-purple-300">Level {level}: <span className="text-yellow-100">{title}</span></span>
+                {nextLevelThreshold && (
+                  <div className="w-full bg-gray-700 rounded-full h-2 mt-1">
+                    <div
+                      className="bg-purple-500 h-2 rounded-full transition-all duration-500 ease-out"
+                      style={{ width: `${xpProgressPercentage}%` }}
+                    ></div>
+                  </div>
+                )}
+                {level === prevLevelRef.current && level < 7 && nextLevelThreshold && (
+                  <span className="text-xs text-gray-400 mt-1">Next Level ({level + 1}) in {xpToNextLevel} XP</span>
+                )}
+                 {level > prevLevelRef.current && (
+                    <span className="text-green-300 text-lg font-bold animate-level-up mt-2">LEVEL UP!</span>
+                 )}
+            </div>
+            <div className="w-full max-w-2xl bg-gray-700 rounded-full h-3.5 sm:h-4">
+              <div
+                className="bg-green-500 h-3.5 sm:h-4 rounded-full transition-all duration-500 ease-out"
+                style={{ width: `${progressPercentage}%` }}
+              ></div>
+            </div>
+          </div>
+        );
+      };
+
+      const QuestionCard = ({
+        question,
+        onAnswerSubmitted, // Renamed to clearly indicate it passes feedback data
+      }) => {
+        const [selectedOptionIndex, setSelectedOptionIndex] = useState(null);
+        const [hasAnswered, setHasAnswered] = useState(false);
+
+        // Shuffle options once when the question changes
+        const shuffledOptionsWithIndices = useMemo(() => {
+          const optionsWithIndices = question.options.map((option, originalIndex) => ({ option, originalIndex }));
+          for (let i = optionsWithIndices.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [optionsWithIndices[i], optionsWithIndices[j]] = [optionsWithIndices[j], optionsWithIndices[i]];
+          }
+          return optionsWithIndices;
+        }, [question]);
+
+        const handleOptionClick = useCallback((index) => {
+          if (!hasAnswered) {
+            setSelectedOptionIndex(index);
+          }
+        }, [hasAnswered]);
+
+        const handleSubmit = useCallback(() => {
+          if (selectedOptionIndex !== null && !hasAnswered) {
+            const originalCorrectIndex = question.correctAnswerIndex;
+            const selectedOriginalIndex = shuffledOptionsWithIndices[selectedOptionIndex].originalIndex;
+            const isCorrect = selectedOriginalIndex === originalCorrectIndex;
+
+            const feedback = {
+              isCorrect,
+              outcomeText: isCorrect ? question.correctOutcome.text : question.incorrectOutcome.text,
+              outcomeImage: isCorrect ? question.correctOutcome.image : question.incorrectOutcome.image,
+              explanation: question.explanation,
+            };
+            onAnswerSubmitted(feedback);
+            setHasAnswered(true); // Prevent further selection/submission
+          }
+        }, [selectedOptionIndex, hasAnswered, onAnswerSubmitted, question, shuffledOptionsWithIndices]);
+
+        const getOptionClasses = (optionIndex) => {
+          let classes = "block w-full text-left p-3 rounded-lg transition duration-200 ease-in-out text-gray-200 border-2 border-indigo-500";
+
+          if (hasAnswered) {
+            const originalCorrectIndex = question.correctAnswerIndex;
+            const optionOriginalIndex = shuffledOptionsWithIndices[optionIndex].originalIndex;
+
+            if (optionOriginalIndex === originalCorrectIndex) {
+              classes += " bg-green-700 text-white font-bold shadow-md ring-4 ring-green-400"; // Correct answer
+            } else if (optionIndex === selectedOptionIndex) {
+              classes += " bg-red-700 text-white font-bold shadow-md ring-4 ring-red-400"; // Incorrectly selected
+            } else {
+              classes += " bg-gray-700 hover:bg-gray-600"; // Unselected wrong
+            }
+          } else {
+            // Before answering
+            if (optionIndex === selectedOptionIndex) {
+              classes += " bg-blue-600 text-white shadow-md ring-2 ring-blue-400"; // Currently selected
+            } else {
+              classes += " bg-gray-700 hover:bg-gray-600 cursor-pointer"; // Unselected
+            }
+          }
+          return classes;
+        };
+
+        const characterImage = question.character === 'boss' ? STORY_ASSETS.boss : STORY_ASSETS.junior;
+        const characterAlt = question.character === 'boss' ? 'Your Boss' : 'Your Junior Engineer, Alex';
+
+        return (
+          <div className="bg-gradient-to-br from-indigo-800 to-purple-900 p-6 sm:p-8 rounded-xl shadow-2xl w-full max-w-2xl text-white my-6 border-4 border-blue-600">
+            <div className="flex items-center mb-5 pb-5 border-b border-indigo-600">
+              <img src={characterImage} alt={characterAlt} className="w-16 h-16 rounded-full mr-4 object-cover border-2 border-yellow-400 shadow-lg"/>
+              <p className="text-lg sm:text-xl font-semibold text-yellow-200 italic leading-relaxed">
+                "{question.scenario}"
+              </p>
+            </div>
+
+            <h2 className="text-xl sm:text-2xl font-semibold mb-4 text-blue-300 leading-relaxed">
+              {question.question}
+            </h2>
+
+            {question.image && (
+              <div className="mb-6 rounded-lg overflow-hidden shadow-lg border border-gray-600">
+                <img
+                  src={question.image}
+                  alt={`Deep Learning diagram related to ${question.topic}`}
+                  className="w-full h-auto object-cover max-h-48 sm:max-h-64"
+                  onError={(e) => {
+                    e.target.onerror = null;
+                    e.target.src = 'https://picsum.photos/400/200?random=100'; // Generic fallback
+                    e.target.alt = 'Generic Deep Learning illustration';
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="space-y-3 mb-6">
+              {shuffledOptionsWithIndices.map((item, index) => (
+                <button
+                  key={index}
+                  onClick={() => handleOptionClick(index)}
+                  disabled={hasAnswered}
+                  className={getOptionClasses(index)}
+                >
+                  <span className="font-mono text-yellow-300 mr-2">{String.fromCharCode(65 + index)}.</span> {item.option}
+                </button>
+              ))}
+            </div>
+
+            {!hasAnswered && (
+              <Button
+                onClick={handleSubmit}
+                disabled={selectedOptionIndex === null}
+                className="w-full bg-green-600 hover:bg-green-700 text-xl py-3 rounded-lg shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Submit My Expert Advice
+              </Button>
+            )}
+          </div>
+        );
+      };
+
+      const FeedbackScreen = ({ feedback, onContinue, isLastQuestion }) => {
+        const { isCorrect, outcomeText, outcomeImage, explanation } = feedback;
+
+        return (
+          <div className="bg-gradient-to-br from-gray-800 to-gray-900 p-6 sm:p-8 rounded-xl shadow-2xl w-full max-w-2xl text-white my-6 border-4 border-purple-700 animate-fade-in">
+            <h2 className={`text-3xl sm:text-4xl font-extrabold mb-4 ${isCorrect ? 'text-green-400' : 'text-red-400'}`}>
+              {isCorrect ? 'Success!' : 'Oops! Time for a Retake...'}
+            </h2>
+
+            <div className="mb-6 rounded-lg overflow-hidden shadow-lg border-2 border-gray-600">
+              <img
+                src={outcomeImage}
+                alt={isCorrect ? "Successful outcome" : "Comical failure"}
+                className="w-full h-auto object-cover max-h-64"
+                onError={(e) => {
+                    e.target.onerror = null;
+                    e.target.src = isCorrect ? STORY_ASSETS.success_general : STORY_ASSETS.failure_general;
+                    e.target.alt = isCorrect ? "General success image" : "General failure image";
+                }}
+              />
+            </div>
+
+            <p className="text-xl sm:text-2xl font-semibold text-yellow-200 mb-6 leading-relaxed">
+              {outcomeText}
+            </p>
+
+            <h3 className="text-xl font-bold text-blue-300 mb-3 border-t border-indigo-600 pt-4">Deep Learning Insight:</h3>
+            <p className="text-gray-200 text-base leading-relaxed bg-indigo-900 p-4 rounded-lg shadow-inner">
+              {explanation}
+            </p>
+
+            <Button
+              onClick={onContinue}
+              className="w-full mt-8 bg-purple-600 hover:bg-purple-700 text-xl py-3 rounded-lg shadow-lg"
+            >
+              {isLastQuestion ? 'End Quest' : 'Next Task'}
+            </Button>
+          </div>
+        );
+      };
+
+      const QuizScreen = ({ quizTopic, onQuizEnd, onQuestionFeedback, xp, level, title, onLevelUp }) => {
+        const [questions, setQuestions] = useState([]);
+        const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+        const [score, setScore] = useState(0);
+        const [isLoading, setIsLoading] = useState(true);
+        const [error, setError] = useState(null);
+        const [showFeedback, setShowFeedback] = useState(false);
+        const [currentFeedback, setCurrentFeedback] = useState(null);
+
+        const currentScoreRef = useRef(0);
+        const totalQuestionsRef = useRef(0);
+
+        const loadQuestions = useCallback((topic) => {
+          setIsLoading(true);
+          setError(null);
+          try {
+            const fetchedQuestions = ALL_STATIC_QUESTIONS[topic.id];
+            if (!fetchedQuestions || fetchedQuestions.length === 0) {
+              throw new Error("No questions found for this topic. Please select a different topic.");
+            }
+
+            // Filter questions by sub-topic and select 'numQuestionsPerSubTopic' from each
+            let selectedQuestions = [];
+            for (const subTopic of topic.subTopics) {
+              const subTopicQuestions = fetchedQuestions.filter(q => q.topic === subTopic);
+              const shuffledSubTopicQuestions = [...subTopicQuestions].sort(() => Math.random() - 0.5);
+              selectedQuestions = selectedQuestions.concat(
+                shuffledSubTopicQuestions.slice(0, topic.numQuestionsPerSubTopic)
+              );
+            }
+
+            // Shuffle the final selected questions
+            const finalShuffledQuestions = selectedQuestions.sort(() => Math.random() - 0.5);
+
+            setQuestions(finalShuffledQuestions);
+            totalQuestionsRef.current = finalShuffledQuestions.length;
+          } catch (err) {
+            console.error("Failed to load quiz content:", err);
+            setError(err.message || "Failed to load quiz questions.");
+          } finally {
+            setIsLoading(false);
+          }
+        }, []);
+
+        useEffect(() => {
+          // Reset state for a new quiz
+          setCurrentQuestionIndex(0);
+          setScore(0);
+          currentScoreRef.current = 0;
+          totalQuestionsRef.current = 0;
+          setQuestions([]);
+          setShowFeedback(false);
+          setCurrentFeedback(null);
+          loadQuestions(quizTopic);
+        }, [quizTopic, loadQuestions]);
+
+        const handleAnswerSubmitted = useCallback((feedback) => {
+          if (feedback.isCorrect) {
+            currentScoreRef.current += 1;
+            setScore(currentScoreRef.current);
+            onQuestionFeedback(feedback.isCorrect, XP_PER_CORRECT_ANSWER); // Pass XP gain to App
+          } else {
+            onQuestionFeedback(feedback.isCorrect, 0); // No XP for incorrect
+          }
+          setCurrentFeedback(feedback);
+          setShowFeedback(true);
+        }, [onQuestionFeedback]);
+
+        const handleContinueAfterFeedback = useCallback(() => {
+          const nextIndex = currentQuestionIndex + 1;
+          if (nextIndex < questions.length) {
+            setCurrentQuestionIndex(nextIndex);
+            setShowFeedback(false);
+            setCurrentFeedback(null);
+          } else {
+            onQuizEnd(currentScoreRef.current, totalQuestionsRef.current);
+          }
+        }, [currentQuestionIndex, questions.length, onQuizEnd]);
+
+        if (isLoading) {
+          return <LoadingSpinner />;
+        }
+
+        if (error) {
+          return (
+            <div className="text-center p-8 bg-red-800 rounded-lg text-white max-w-lg mx-auto mt-10 animate-fade-in">
+              <h2 className="text-2xl font-bold mb-4">Error Loading Quiz</h2>
+              <p className="text-lg">{error}</p>
+              <Button onClick={() => onQuizEnd(0,0)} className="bg-blue-600 hover:bg-blue-700 mt-6">Back to Topics</Button>
+            </div>
+          );
+        }
+
+        if (questions.length === 0) {
+          return (
+            <div className="text-center p-8 max-w-lg mx-auto mt-10 animate-fade-in">
+              <h2 className="text-2xl font-bold mb-4 text-yellow-300">No Questions Available</h2>
+              <p className="text-lg text-gray-200">
+                We couldn't load any questions for this topic. Please try again or choose a different one.
+              </p>
+              <Button onClick={() => onQuizEnd(0,0)} className="bg-blue-600 hover:bg-blue-700 mt-6">Back to Topics</Button>
+            </div>
+          );
+        }
+
+        const currentQuestion = questions[currentQuestionIndex];
+        const isLastQuestion = currentQuestionIndex === questions.length - 1;
+
+        return (
+          <div className="flex flex-col items-center w-full">
+            <ScoreDisplay
+              currentQuestionNumber={currentQuestionIndex + 1}
+              totalQuestions={questions.length}
+              score={score}
+              xp={xp}
+              level={level}
+              title={title}
+              onLevelUp={onLevelUp}
+            />
+            {!showFeedback ? (
+              <QuestionCard
+                question={currentQuestion}
+                onAnswerSubmitted={handleAnswerSubmitted}
+              />
+            ) : (
+              <FeedbackScreen
+                feedback={currentFeedback}
+                onContinue={handleContinueAfterFeedback}
+                isLastQuestion={isLastQuestion}
+              />
+            )}
+          </div>
+        );
+      };
+
+      // Main App Component
+      function App() {
+        const [gameState, setGameState] = useState('intro'); // New 'intro' state
+        const [finalScore, setFinalScore] = useState(0);
+        const [totalQuestions, setTotalQuestions] = useState(0);
+        const [currentQuizTopic, setCurrentQuizTopic] = useState(null);
+        const [overallPerformanceMessage, setOverallPerformanceMessage] = useState('');
+        const [bossMood, setBossMood] = useState('neutral'); // neutral, happy, angry
+
+        const [xp, setXp] = useState(0);
+        const [level, setLevel] = useState(1);
+        const [title, setTitle] = useState(USER_TITLES[1]);
+        const [completedKPIs, setCompletedKPIs] = useState([]);
+        const [levelUpTrigger, setLevelUpTrigger] = useState(null);
+
+
+        // Recalculate level and title whenever XP changes
+        useEffect(() => {
+            const { level: newLevel, title: newTitle } = calculateLevelAndTitle(xp);
+            if (newLevel > level) {
+                setLevelUpTrigger(newLevel); // Trigger level up animation
+            }
+            setLevel(newLevel);
+            setTitle(newTitle);
+
+            // Update KPIs based on new level
+            const newCompletedKPIs = ENGINEER_KPIs.filter(kpi => kpi.unlockedAtLevel <= newLevel);
+            setCompletedKPIs(prev => {
+                // Only update if there's a real change in completed KPIs to prevent unnecessary re-renders
+                if (prev.length !== newCompletedKPIs.length) {
+                    return newCompletedKPIs;
+                }
+                return prev;
+            });
+
+        }, [xp, level]); // Depend on level as well to detect changes
+
+        const startGame = useCallback((topic) => {
+          setCurrentQuizTopic(topic);
+          setGameState('playing');
+        }, []);
+
+        const endGame = useCallback((score, total) => {
+          setFinalScore(score);
+          setTotalQuestions(total);
+
+          const finalPercentage = (score / total) * 100;
+          let message = "";
+          if (finalPercentage === 100) {
+            message = "Flawless! The team is in awe of your brilliance. A promotion is practically guaranteed!";
+            setBossMood('happy');
+          } else if (finalPercentage >= 80) {
+            message = "Solid performance! You tackled those challenges like a true AI expert. A bonus check might be on its way.";
+            setBossMood('happy');
+          } else if (finalPercentage >= 60) {
+            message = "Good effort! You've got the core concepts, but there's room to refine your expertise. Keep learning to truly shine.";
+            setBossMood('neutral');
+          } else {
+            message = "Challenging session. We need to review these concepts to prevent future project mishaps. Time for some mandatory retraining!";
+            setBossMood('angry');
+          }
+          setOverallPerformanceMessage(message);
+          setGameState('end');
+        }, []);
+
+        const resetGame = useCallback(() => {
+          setGameState('start'); // Go back to topic selection
+          setFinalScore(0);
+          setTotalQuestions(0);
+          setCurrentQuizTopic(null);
+          setOverallPerformanceMessage('');
+          setBossMood('neutral');
+          setXp(0); // Reset XP
+          setLevel(1); // Reset Level
+          setTitle(USER_TITLES[1]); // Reset Title
+          setCompletedKPIs([]); // Reset KPIs
+          setLevelUpTrigger(null);
+        }, []);
+
+        const handleIntroComplete = useCallback(() => {
+          setGameState('start'); // Move from intro to topic selection
+        }, []);
+
+        const handleQuestionFeedback = useCallback((isCorrect, xpGain) => {
+            if (isCorrect) {
+                setXp(prevXp => prevXp + xpGain);
+            }
+        }, []);
+
+        const handleLevelUpAnimation = useCallback((newLevel) => {
+            // Can add more complex animation logic here if needed
+            // For now, just reset the trigger after a short delay
+            setTimeout(() => setLevelUpTrigger(null), 1000);
+        }, []);
+
+        const renderBossImage = () => {
+          let imageUrl = STORY_ASSETS.boss_neutral; // Default boss image
+          let altText = "Your Boss";
+          if (bossMood === 'happy') {
+            imageUrl = STORY_ASSETS.boss_happy;
+            altText = "Your Happy Boss";
+          } else if (bossMood === 'angry') {
+            imageUrl = STORY_ASSETS.boss_angry;
+            altText = "Your Displeased Boss";
+          }
+          return <img src={imageUrl} alt={altText} className="w-24 h-24 rounded-full object-cover border-4 border-yellow-400 shadow-lg mb-4"/>;
+        };
+
+        return (
+          <div
+            className="min-h-screen w-full bg-cover bg-center flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 relative"
+            style={{ backgroundImage: `url(${STORY_ASSETS.office_background})` }}
+          >
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-900 to-indigo-800 opacity-90"></div>
+            <div className="relative z-10 bg-gradient-to-r from-purple-800 to-indigo-700 p-6 sm:p-8 lg:p-10 rounded-2xl shadow-xl max-w-4xl w-full text-center space-y-6 border-4 border-blue-500">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold mb-4 sm:mb-6 text-yellow-300 drop-shadow-lg">
+                Deep Learning Scholar's Quest
+              </h1>
+
+              {gameState === 'intro' && (
+                <div className="space-y-6 animate-fade-in">
+                  <p className="text-lg sm:text-xl text-gray-200 leading-relaxed">
+                    You're a top-tier AI Engineer at "CogniCorp Innovations". The office hums with the promise of breakthroughs, but also the pressure of deadlines. Your expertise is crucial, whether it's guiding a junior engineer, Alex, or responding directly to the CTO's urgent requests.
+                  </p>
+                  <p className="text-lg sm:text-xl text-gray-200 leading-relaxed">
+                    Every decision you make, every answer you provide, impacts the team's success and your standing in the company. Your quest to master Deep Learning starts now!
+                  </p>
+                  <Button onClick={handleIntroComplete} className="bg-green-600 hover:bg-green-700 text-xl sm:text-2xl p-4 rounded-xl shadow-lg mt-8">
+                    Start Your Day
+                  </Button>
+                </div>
+              )}
+
+              {gameState === 'start' && (
+                <div className="space-y-6 animate-fade-in">
+                  <div className="flex flex-col items-center mb-6">
+                    <p className="text-lg sm:text-xl text-yellow-300 font-semibold">Current Status:</p>
+                    <p className="text-xl sm:text-2xl text-purple-300 font-bold">Level {level}: <span className="text-yellow-100">{title}</span></p>
+                    <p className="text-md text-gray-300">Total XP: <span className="text-orange-400 font-semibold">{xp}</span></p>
+                  </div>
+                  <p className="text-lg sm:text-xl text-gray-200">
+                    Your inbox is full, and Alex is waiting. Choose a project (quiz topic) to tackle first:
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {ALL_QUIZ_TOPICS.map((topic) => (
+                      <Button key={topic.id} onClick={() => startGame(topic)} className="bg-blue-600 hover:bg-blue-700 text-lg sm:text-xl p-4 rounded-xl shadow-lg border-2 border-blue-400">
+                        Project: {topic.name}
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="text-sm text-gray-400 mt-6">
+                    Designed for Year 3 BSc Computer Scientist students in England.
+                  </p>
+                </div>
+              )}
+
+              {gameState === 'playing' && currentQuizTopic && (
+                <QuizScreen
+                    quizTopic={currentQuizTopic}
+                    onQuizEnd={endGame}
+                    onQuestionFeedback={handleQuestionFeedback}
+                    xp={xp}
+                    level={level}
+                    title={title}
+                    onLevelUp={handleLevelUpAnimation}
+                />
+              )}
+
+              {gameState === 'end' && (
+                <div className="space-y-6 animate-fade-in">
+                  <h2 className="text-3xl sm:text-4xl font-bold text-yellow-300">Daily Debrief Complete!</h2>
+                  <div className="flex justify-center">
+                    {renderBossImage()}
+                  </div>
+                  <p className="text-2xl sm:text-3xl font-semibold">
+                    Task Successes: <span className="text-green-400">{finalScore}</span> / <span className="text-blue-400">{totalQuestions}</span>
+                  </p>
+                  <p className="text-xl sm:text-2xl text-gray-200 mb-4">
+                    {overallPerformanceMessage}
+                  </p>
+
+                  <div className="border-t-2 border-indigo-600 pt-6">
+                      <p className="text-2xl text-purple-300 font-bold mb-2">Your Career Progress:</p>
+                      <p className="text-xl text-yellow-100 font-semibold">Level {level}: {title}</p>
+                      <p className="text-lg text-gray-300">Total XP Earned: <span className="text-orange-400 font-semibold">{xp}</span></p>
+                  </div>
+
+                  <div className="border-t-2 border-indigo-600 pt-6">
+                    <p className="text-2xl text-green-400 font-bold mb-3">Achieved KPIs:</p>
+                    {completedKPIs.length > 0 ? (
+                      <ul className="list-disc list-inside text-left mx-auto max-w-md text-lg text-gray-200 space-y-2">
+                        {completedKPIs.map(kpi => (
+                          <li key={kpi.id} className="flex items-center">
+                            <svg className="h-6 w-6 text-green-500 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            {kpi.name}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-lg text-gray-400 italic">No KPIs achieved yet. Keep learning to climb the corporate ladder!</p>
+                    )}
+                  </div>
+
+
+                  <Button onClick={resetGame} className="bg-red-600 hover:bg-red-700 text-xl sm:text-2xl p-4 rounded-xl shadow-lg border-2 border-red-400 mt-8">
+                    Take on Another Project
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      // Root render logic
+      const rootElement = document.getElementById('root');
+      if (!rootElement) {
+        throw new Error("Could not find root element to mount to");
+      }
+
+      const root = ReactDOM.createRoot(rootElement);
+      root.render(
+        <React.StrictMode>
+          <App />
+        </React.StrictMode>
+      );
+    </script>
+</body>
+</html>
